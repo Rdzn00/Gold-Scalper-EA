@@ -39,6 +39,8 @@ Peraturan emas: **satu fasa satu masa**. Fasa seterusnya tak mula selagi fasa se
 - Spread biasa ikut sesi (Asia/London/NY).
 
 ### 0.3 Soalan terbuka — PERLU jawapan pemilik
+
+> **Status: BELUM DIJAWAB (0/14).** Pemilik akan fikir dulu — Claude ingatkan di awal sesi.
 Ikut CLAUDE.md: "jangan reka peraturan sendiri". Ini perkara yang SPEC tak jelas.
 Cadangan Claude ditanda **(cadangan)** — pemilik boleh setuju atau ubah.
 
