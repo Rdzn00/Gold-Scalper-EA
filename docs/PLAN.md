@@ -1,0 +1,173 @@
+# PELAN PROJEK — Gold Scalper Toolkit (Beta)
+
+> Dokumen kerja. Rujuk `SPEC.md` untuk peraturan penuh, `CLAUDE.md` untuk peraturan kod.
+> Status: **Fasa 0 — Persediaan** (belum mula kod).
+
+---
+
+## Gambaran besar: dari kosong ke AUTO
+
+```
+Fasa 0  Persediaan        → laptop, repo, data broker, jawab soalan terbuka
+Fasa 1  Asas              → Risk, Gatekeeper, TradeManager, Panel, Journal (trade MANUAL sahaja)
+Fasa 2  Mata              → GoldMapper indicator + NewsFilter
+Fasa 3  Setup             → SetupSweep + SetupORB + BACKTEST §8
+Fasa 4  Automasi          → alert phone, laporan jurnal mingguan
+──────────────────────────────────────────────────────────────
+Naik pangkat ke AUTO      → Tester lulus → Demo 4–8 minggu → Live SEMI → Live AUTO lot minimum
+```
+
+Peraturan emas: **satu fasa satu masa**. Fasa seterusnya tak mula selagi fasa sekarang belum compile bersih (0 error, 0 warning) dan diuji.
+
+---
+
+## FASA 0 — Persediaan (sebelum tulis kod)
+
+### 0.1 Tugas pemilik (bila laptop on)
+| # | Tugas | Kenapa |
+|---|---|---|
+| 1 | ~~Buat repo GitHub~~ ✅ `Rdzn00/Gold-Scalper-EA` | Simpan source + sejarah perubahan |
+| 2 | Hidupkan Remote Control (app desktop Claude → Settings → Claude Code → Remote Control), kongsi folder projek | Claude boleh compile & baca log sendiri |
+| 3 | Pastikan MT5 (Wine) jalan & login **akaun demo cent** | Ujian Fasa 1 |
+| 4 | Download sejarah XAUUSD.vxc M5 + tick seberapa jauh boleh (sasaran 2022→) | Backtest Fasa 3 |
+| 5 | Pasang app MT5 di phone, ambil **MetaQuotes ID**, masukkan dalam MT5 laptop (Tools → Options → Notifications) | `SendNotification` ke phone |
+
+### 0.2 Data broker yang Claude akan semak sendiri (melalui skrip kecil)
+- Path sebenar folder MT5 (`~/.mt5/drive_c/Program Files/...`).
+- Spesifikasi simbol `XAUUSD.vxc`: digits, point, contract size, tick value/size, lot min/max/step, stops level, freeze level, mata wang akaun.
+- **GMT offset server** broker sekarang (banding masa server vs UTC).
+- Spread biasa ikut sesi (Asia/London/NY).
+
+### 0.3 Soalan terbuka — PERLU jawapan pemilik
+Ikut CLAUDE.md: "jangan reka peraturan sendiri". Ini perkara yang SPEC tak jelas.
+Cadangan Claude ditanda **(cadangan)** — pemilik boleh setuju atau ubah.
+
+**Masa & sesi**
+1. **DST (waktu musim panas):** kebanyakan broker tukar GMT+2 ↔ GMT+3. `BrokerGMTOffset` tetap akan silap separuh tahun, dan backtest 2022→ akan merentas banyak tukaran.
+   (cadangan) Tambah input `AutoDST` (ikut jadual DST US/EU) selain offset manual.
+2. **Kill zone ikut DST juga?** London/NY buka sejam lebih awal dalam GMT masa summer.
+   (cadangan) Kill zone kekal dalam GMT seperti SPEC dulu; uji versi "ikut DST" dalam Fasa 3 sebagai perbandingan.
+3. **"Hari" bermula bila?** (untuk reset kiraan trade/rugi harian & PDH/PDL)
+   (cadangan) 00:00 masa server.
+
+**Unit & ukuran**
+4. **"Pip" emas** untuk `MaxSL_Pips`: 1 pip = 0.10 atau 0.01? (cadangan) Guna input dalam **harga** ($), contoh `MaxSL_Price = 8.0`, elak kekeliruan.
+5. **Spread 35 point** — bergantung digits broker (2 atau 3). Claude sahkan selepas semak simbol.
+
+**Gatekeeper**
+6. **Had rugi harian 3%** dikira dari baki awal hari, atau equity semasa (termasuk floating)? (cadangan) Baki awal hari + floating.
+7. **Trade breakeven (BE)** dikira kalah untuk "2 rugi berturut"? (cadangan) Tak — hanya P/L < 0 selepas komisen.
+8. **Butang manual bila Gatekeeper KUNCI** (contoh dah rugi 3%): sekat terus, atau amaran sahaja? (cadangan) **Sekat** untuk kunci harian; amaran sahaja untuk luar kill zone / spread.
+9. Trade manual dikira dalam "maks 3 trade sehari"? (cadangan) Ya.
+10. Partial close = 1 trade atau 2 dalam kiraan & jurnal? (cadangan) 1 trade.
+
+**Setup Sweep**
+11. Jika ada lebih dari satu FVG dalam leg displacement — guna yang mana? (cadangan) Yang terakhir (paling dekat BOS).
+12. `OPPOSITE_LIQ` bila paras yang di-sweep ialah PDH/PDL — sasaran = PDL/PDH atau Asia sisi bertentangan? (cadangan) Paras bertentangan yang terdekat dengan RR ≥ MinRR.
+13. Limit order tak kena dalam `EntryExpiryBars` tapi kill zone masih buka — setup baru boleh terbentuk di paras sama? SPEC kata "satu setup per paras per hari" → (cadangan) Tak boleh.
+
+**Mod SEMI**
+14. Butang "AMBIL TRADE" letak limit order di paras FVG, atau market order? (cadangan) Limit, sama macam AUTO.
+
+### 0.4 Selesai Fasa 0 bila
+- [x] Repo wujud (`Rdzn00/Gold-Scalper-EA`) & Claude boleh push
+- [ ] Remote Control jalan, Claude boleh compile fail ujian "hello world"
+- [ ] Spesifikasi simbol & GMT offset direkod dalam `docs/broker.md`
+- [ ] Soalan 0.3 dijawab & SPEC.md dikemas kini
+
+---
+
+## FASA 1 — Asas (trade manual dengan disiplin)
+
+Matlamat: EA boleh dipasang di chart, tunjuk panel, butang BUY/SELL manual dengan lot & SL auto, dan Gatekeeper halang trade bila tak patut. **Belum ada setup automatik.**
+
+### Urutan kerja (setiap langkah = 1 commit kecil)
+| # | Item | Isi | Cara uji |
+|---|---|---|---|
+| 1.1 | `scripts/compile.sh` | Compile semua `.mq5`, cetak ringkasan error/warning dari log | Compile fail kosong → "0 error, 0 warning" |
+| 1.2 | `scripts/deploy.sh` | Salin source repo → folder MQL5 | Fail muncul dalam Navigator MT5 |
+| 1.3 | `Sessions.mqh` | GMT↔server, kill zone, range Asia, "hari" | Skrip ujian cetak masa untuk beberapa tarikh (termasuk tarikh DST) |
+| 1.4 | `Risk.mqh` | Kira lot ikut tick value/size/step, bundar ke bawah, had keras 2%, `MaxLot`, skip jika < lot min | Skrip ujian: bandingkan dengan kiraan tangan untuk 5 kes (SL kecil, besar, baki kecil, dll.) |
+| 1.5 | `Journal.mqh` | CSV setiap trade: masa, arah, entry, SL, TP, lot, R, hasil, setup, status Gatekeeper, sesi | Buka trade demo → semak baris CSV |
+| 1.6 | `Gatekeeper.mqh` | Maks trade, rugi berturut, had rugi harian, sasaran harian, spread, kill zone. Kunci simpan dalam `GlobalVariable` | Paksa keadaan (ubah input kecil) → pastikan kunci; restart MT5 → kunci kekal |
+| 1.7 | `TradeManager.mqh` | BE di 1R, partial 50% di TP1, trailing ATR. Semua boleh OFF | Strategy Tester visual + demo |
+| 1.8 | `Panel.mqh` | Susun atur ikut mockup: Trade Manager → Gatekeeper → Hari ini. Checklist ✓/✕, "BOLEH MASUK / JANGAN MASUK", butang BUY/SELL | Tengok di chart demo |
+| 1.9 | `GoldScalperEA.mq5` | EA nipis gabung semua; `Mode` default `ALERT_ONLY`; tiada SL = tiada order | Compile bersih + uji end-to-end di demo |
+
+### Selesai Fasa 1 bila
+- [ ] Compile 0 error, 0 warning
+- [ ] 10+ trade manual di demo: lot tepat, SL sentiasa ada, jurnal lengkap
+- [ ] Gatekeeper terbukti kunci (rugi berturut & rugi harian) dan kekal selepas restart
+- [ ] Panduan uji dalam BM ditulis dalam `docs/fasa1-uji.md`
+
+---
+
+## FASA 2 — Mata
+
+| Item | Isi |
+|---|---|
+| `Levels.mqh` | PDH/PDL, Asia H/L, swing fractal, ATR(14) |
+| `GoldMapper.mq5` | Indicator: lukis paras, kotak Asia, swing, kill zone. **Tiada trade.** |
+| `NewsFilter.mqh` | Live: `CalendarValueHistory` (US, impak tinggi). Tester: `news.csv` |
+| Skrip jana `news.csv` | + panduan BM cara isi/kemas kini |
+
+Selesai bila: indicator betul di chart (banding mata kasar dengan paras sebenar), Gatekeeper sekat 30 min sebelum/selepas berita di demo & tester.
+
+---
+
+## FASA 3 — Setup + Backtest (fasa paling penting)
+
+### 3.1 Bina
+- `SetupSweep.mqh` (7 langkah §5A) + lukisan atas chart + alert.
+- `SetupORB.mqh` (§5B).
+- Mod ALERT_ONLY / SEMI / AUTO disambung.
+- **Semak mata dulu:** jalankan tester visual, tengok 20–30 setup satu-satu — betul ikut peraturan? Baru backtest penuh.
+
+### 3.2 Backtest (§8)
+1. Data: real ticks, 2022 → sekarang. Bahagi **70% in-sample / 30% out-of-sample** (tarikh potong direkod).
+2. Optimasi **hanya** in-sample, julat kecil (contoh `SweepMinATR` 0.3/0.6/1.0). Elak optimasi berlebihan.
+3. Jalankan tetapan terpilih SEKALI di out-of-sample. Tak boleh ubah lepas tengok keputusan OOS.
+4. Perbandingan wajib:
+   - Sweep: TrendFilter OFF vs ON
+   - Sweep vs ORB
+   - Kill zone sahaja vs semua sesi
+5. Kriteria LULUS (OOS): ≥100 trade · PF ≥1.3 · expectancy > 0 selepas spread · max DD ≤20% · buang 3 trade terbesar → masih positif.
+6. Tulis `docs/backtest-results.md` dalam BM. Setup gagal → kekal OFF.
+
+> Realiti: kemungkinan setup GAGAL memang ada. Itu keputusan yang berguna — ia jimat duit. Kalau gagal, kita bincang ubah suai berdasarkan data, bukan tambah penapis sampai "nampak cantik".
+
+---
+
+## FASA 4 — Automasi & Laporan
+- Alert phone hanya bila Gatekeeper = BOLEH MASUK.
+- Skrip Python baca jurnal CSV → laporan mingguan: win rate, purata RR, % ikut peraturan, untung ikut sesi/jam, setup mana menyumbang.
+
+---
+
+## Naik pangkat ke AUTO (selepas Fasa 3 lulus)
+| Peringkat | Syarat untuk naik |
+|---|---|
+| 1. Tester AUTO | Lulus §8 |
+| 2. Demo AUTO, 4–8 minggu | Keputusan hampir sama dengan backtest; tiada bug (lot, SL, order berganda, reconnect) |
+| 3. Live cent SEMI | Pemilik klik setiap trade; 20+ trade ikut peraturan |
+| 4. Live cent AUTO, lot minimum | Keputusan konsisten; naik lot sedikit-sedikit |
+
+Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau bug ditemui.
+
+---
+
+## Perkara yang DILARANG (sepanjang projek)
+- Martingale, grid, averaging down, recovery lot.
+- Order tanpa SL.
+- Tukar default `Mode` dari `ALERT_ONLY`.
+- Risiko > 2% (had keras dalam kod).
+- Uji di akaun live.
+- DLL.
+
+---
+
+## Log keputusan
+| Tarikh | Keputusan |
+|---|---|
+| 2026-12-13 | Compile melalui Remote Control laptop pemilik (pilihan 2). Mula bila laptop on. |
+| 2026-12-13 | Repo GitHub `Rdzn00/Gold-Scalper-EA` disediakan: struktur folder cermin MQL5, README, SPEC, PLAN. |
