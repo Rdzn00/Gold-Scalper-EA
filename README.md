@@ -32,6 +32,22 @@
 
 ---
 
+## 👀 Rupa EA nanti *(mockup)*
+
+![Chart dengan setup Sweep dan panel EA](docs/mockups/01-chart-setup-sweep.png)
+<sub>Setup A di chart: Sweep Asia Low → Reclaim → Displacement → BOS → FVG → entry. Panel EA di kiri: Trade Manager → Gatekeeper → Hari ini.</sub>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/mockups/02-panel-gatekeeper.png" alt="Panel Gatekeeper: BOLEH MASUK vs JANGAN MASUK"><br><sub>Gatekeeper: semua lulus ✅ vs kunci ⛔ (2 rugi berturut + berita).</sub></td>
+<td width="50%"><img src="docs/mockups/03-phone-alert.png" alt="Alert ke phone"><br><sub>Alert ke phone melalui app MT5 — hanya bila Gatekeeper benarkan.</sub></td>
+</tr>
+</table>
+
+> Mockup ialah ilustrasi; nombor contoh sahaja. Sumber: [`docs/mockups/src/`](docs/mockups/src/) (jana semula: `node docs/mockups/src/render.js`).
+
+---
+
 ## 📍 Kita kat mana sekarang?
 
 ```
@@ -135,6 +151,7 @@ gold-scalper-ea/
 ├── CLAUDE.md              ← arahan untuk Claude Code
 ├── docs/
 │   ├── PLAN.md            ← pelan fasa + soalan terbuka
+│   ├── mockups/           ← gambar rupa EA + sumber HTML
 │   └── backtest-results.md  (Fasa 3)
 ├── scripts/
 │   ├── compile.sh         (Fasa 1) compile semua + ringkasan log

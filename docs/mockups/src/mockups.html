@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<title>Gold Scalper EA — mockups</title>
+<style>
+  :root {
+    --bg: #0d1117; --chart: #0f141a; --grid: #1a212b; --panel: #141a22; --panel2: #1a212b;
+    --line: #2a3340; --text: #d7dde5; --muted: #8592a3; --gold: #e0b44c;
+    --green: #2fbf71; --red: #e5534b; --blue: #4c9be0; --amber: #e0a030;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #05070a; font-family: Inter, sans-serif; color: var(--text); padding: 40px; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+  .view { display: none; }
+  body[data-view="chart"] #chart, body[data-view="panels"] #panels, body[data-view="phone"] #phone { display: block; }
+
+  /* ---------- Panel ---------- */
+  .panel { width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13px; }
+  .p-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: #10151c; border-bottom: 1px solid var(--line); }
+  .p-title { font-weight: 700; letter-spacing: .06em; color: var(--gold); font-size: 13px; }
+  .p-sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .chip { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 5px; }
+  .chip.alert { background: #173426; color: var(--green); border: 1px solid #245c3e; }
+  .chip.semi { background: #3a2f12; color: var(--gold); border: 1px solid #6b5520; }
+  .sec { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .sec:last-child { border-bottom: 0; }
+  .sec h4 { font-size: 10.5px; letter-spacing: .12em; color: var(--muted); font-weight: 600; margin-bottom: 9px; display: flex; justify-content: space-between; }
+  .row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .row .k { color: var(--muted); }
+  .row .v { font-family: "JetBrains Mono", monospace; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .btn { border-radius: 7px; padding: 9px 0; text-align: center; font-weight: 700; font-size: 14px; letter-spacing: .05em; }
+  .btn small { display: block; font-weight: 500; font-size: 10.5px; opacity: .85; font-family: "JetBrains Mono", monospace; margin-top: 2px; letter-spacing: 0; }
+  .btn.buy { background: #1d6b43; color: #eafff2; }
+  .btn.sell { background: #8a2f2a; color: #fff0ef; }
+  .btn.off { background: #232a33; color: #5c6875; }
+  .setup { margin-top: 10px; background: #1b1810; border: 1px solid #5a4818; border-radius: 8px; padding: 10px; }
+  .setup .t { color: var(--gold); font-weight: 700; font-size: 12px; margin-bottom: 6px; }
+  .setup .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 8px; font-family: "JetBrains Mono", monospace; font-size: 11.5px; }
+  .setup .g span { color: var(--muted); font-family: Inter, sans-serif; font-size: 10px; display: block; }
+  .take { margin-top: 9px; background: var(--gold); color: #1a1406; text-align: center; font-weight: 800; padding: 8px; border-radius: 6px; letter-spacing: .06em; }
+  .take.off { background: #2b2f36; color: #66707c; }
+  .chk { display: flex; align-items: center; gap: 9px; padding: 3.5px 0; }
+  .chk .i { width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; font-weight: 800; font-size: 12px; flex: none; }
+  .chk .i.ok { background: #173426; color: var(--green); }
+  .chk .i.no { background: #3a1716; color: var(--red); }
+  .chk .i.warn { background: #3a2c10; color: var(--amber); }
+  .chk .l { flex: 1; }
+  .chk .d { color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 11.5px; }
+  .status { margin-top: 10px; border-radius: 7px; padding: 10px; text-align: center; font-weight: 800; letter-spacing: .08em; font-size: 15px; }
+  .status small { display: block; font-weight: 500; letter-spacing: 0; font-size: 11px; margin-top: 3px; }
+  .status.go { background: #143322; color: var(--green); border: 1px solid #23633f; }
+  .status.stop { background: #3a1513; color: #ff7b72; border: 1px solid #7a2b27; }
+  .bar { height: 6px; border-radius: 3px; background: #232a33; overflow: hidden; margin: 3px 0 6px; }
+  .bar > div { height: 100%; }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+
+  /* ---------- Chart view ---------- */
+  .frame { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; width: 1600px; }
+  .titlebar { display: flex; align-items: center; gap: 18px; padding: 10px 16px; background: #0a0e13; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .titlebar b { color: #fff; }
+  .titlebar .dots span { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; background: #2a3340; }
+  .stage { position: relative; height: 990px; }
+  .stage svg { position: absolute; inset: 0; }
+  .stage .panel { position: absolute; left: 16px; top: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .caption { color: var(--muted); font-size: 12px; padding: 10px 16px; border-top: 1px solid var(--line); background: #0a0e13; display: flex; justify-content: space-between; }
+
+  /* ---------- Panels view ---------- */
+  #panels .wrap { display: inline-flex; gap: 40px; align-items: flex-start; padding: 28px; background: #05070a; }
+  #panels .lbl { color: var(--muted); font-size: 13px; margin-bottom: 10px; letter-spacing: .06em; }
+  #panels .lbl b { color: var(--text); }
+
+  /* ---------- Phone view ---------- */
+  #phone .wrap { display: inline-flex; gap: 56px; align-items: center; padding: 28px 48px 28px 28px; background: #05070a; }
+  .phone { width: 390px; height: 820px; border-radius: 52px; background: #000; border: 10px solid #1d2229; position: relative; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .screen { position: absolute; inset: 0; background: radial-gradient(120% 80% at 30% 0%, #3b2d10 0%, #14110a 45%, #07080b 100%); padding: 16px 14px; }
+  .notch { width: 120px; height: 32px; background: #000; border-radius: 20px; margin: 0 auto 26px; }
+  .clock { text-align: center; font-size: 76px; font-weight: 300; letter-spacing: -2px; color: #f3efe6; }
+  .date { text-align: center; color: #cfc6b4; font-size: 16px; margin-bottom: 28px; }
+  .note { background: rgba(40,40,44,.78); border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; backdrop-filter: blur(8px); }
+  .note .h { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #b9b9be; margin-bottom: 5px; }
+  .note .ico { width: 20px; height: 20px; border-radius: 5px; background: linear-gradient(135deg, #2f6fd6, #19489a); display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; }
+  .note .h .tm { margin-left: auto; }
+  .note .b { font-size: 14px; color: #f2f2f4; line-height: 1.35; }
+  .note .b b { color: #fff; }
+  .note.hot { border: 1px solid rgba(224,180,76,.55); }
+  .side { width: 430px; }
+  .side h3 { color: var(--gold); font-size: 15px; letter-spacing: .08em; margin-bottom: 14px; }
+  .side .it { display: flex; gap: 12px; margin-bottom: 16px; font-size: 14px; line-height: 1.45; color: var(--text); }
+  .side .n { width: 26px; height: 26px; flex: none; border-radius: 50%; background: #2a2210; color: var(--gold); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .side .it span { color: var(--muted); }
+  .foot { color: var(--muted); font-size: 12px; margin-top: 18px; }
+</style>
+</head>
+<body data-view="chart">
+
+<!-- ============ VIEW 1: CHART ============ -->
+<div id="chart" class="view">
+  <div class="frame">
+    <div class="titlebar">
+      <span class="dots"><span></span><span></span><span></span></span>
+      <b>XAUUSD.vxc, M5</b>
+      <span style="color:var(--muted)">GoldScalperEA · GoldMapper</span>
+      <span style="margin-left:auto;color:var(--muted)" class="mono">Bid 4199.84 · Ask 4200.06 · Spread 22</span>
+    </div>
+    <div class="stage">
+      <svg id="svg" width="1600" height="990" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="chartPanel"></div>
+    </div>
+    <div class="caption">
+      <span>Setup A — Sweep Asia Low → Reclaim → Displacement → BOS → FVG → Limit BUY di tengah FVG</span>
+      <span>Masa server (GMT+2) · Ilustrasi, nombor contoh sahaja</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============ VIEW 2: PANELS ============ -->
+<div id="panels" class="view">
+  <div class="wrap">
+    <div><div class="lbl"><b>KEADAAN 1</b> · semua penapis lulus</div><div id="pGo"></div></div>
+    <div><div class="lbl"><b>KEADAAN 2</b> · Gatekeeper kunci</div><div id="pStop"></div></div>
+  </div>
+</div>
+
+<!-- ============ VIEW 3: PHONE ============ -->
+<div id="phone" class="view">
+  <div class="wrap">
+    <div class="phone"><div class="screen">
+      <div class="notch"></div>
+      <div class="clock">09:44</div>
+      <div class="date">Rabu, 16 Disember</div>
+
+      <div class="note hot">
+        <div class="h"><div class="ico">M5</div>MetaTrader 5<span class="tm">sekarang</span></div>
+        <div class="b"><b>GS · SETUP A · BUY</b> XAUUSD.vxc<br>Sweep Asia Low · Entry 4183.50 · SL 4176.00 · TP 4203.00 · RR 2.6 · Lot 0.16 · Gatekeeper ✓</div>
+      </div>
+      <div class="note">
+        <div class="h"><div class="ico">M5</div>MetaTrader 5<span class="tm">09:12</span></div>
+        <div class="b"><b>GS · Kill zone London buka</b><br>Asia H 4203.00 · Asia L 4178.60 · PDH 4211.40 · PDL 4169.80</div>
+      </div>
+      <div class="note">
+        <div class="h"><div class="ico">M5</div>MetaTrader 5<span class="tm">semalam</span></div>
+        <div class="b"><b>GS · TP1 +1R</b> · 50% ditutup · SL ke breakeven</div>
+      </div>
+      <div class="note">
+        <div class="h"><div class="ico">M5</div>MetaTrader 5<span class="tm">semalam</span></div>
+        <div class="b"><b>GS · ⛔ JANGAN MASUK</b><br>Berita USD impak tinggi 15:30 · disekat hingga 16:00</div>
+      </div>
+    </div></div>
+
+    <div class="side">
+      <h3>ALERT KE PHONE</h3>
+      <div class="it"><div class="n">1</div><div>Setup dikesan → <b>SendNotification</b> ke app MT5 di phone.<br><span>Hanya dihantar bila Gatekeeper = BOLEH MASUK.</span></div></div>
+      <div class="it"><div class="n">2</div><div>Mesej lengkap: arah, paras, entry, SL, TP, RR, lot.<br><span>Boleh buat keputusan tanpa buka laptop.</span></div></div>
+      <div class="it"><div class="n">3</div><div>Kemas kini pengurusan trade: TP1, breakeven, trailing.</div></div>
+      <div class="it"><div class="n">4</div><div>Amaran Gatekeeper: berita, had harian, rugi berturut.</div></div>
+      <div class="foot">Persediaan: masukkan MetaQuotes ID phone dalam MT5 → Tools → Options → Notifications.<br>Ilustrasi — nombor contoh sahaja.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------------- Panel component ----------------
+function chk(state, label, detail) {
+  const icon = { ok: "✓", no: "✕", warn: "!" }[state];
+  return `<div class="chk"><div class="i ${state}">${icon}</div><div class="l">${label}</div><div class="d">${detail}</div></div>`;
+}
+function bar(pct, color) { return `<div class="bar"><div style="width:${pct}%;background:${color}"></div></div>`; }
+
+function panel(s) {
+  const go = s.go;
+  return `<div class="panel">
+    <div class="p-head">
+      <div><div class="p-title">GOLD SCALPER · BETA</div><div class="p-sub mono">XAUUSD.vxc · M5 · Baki 12,450.00 USC</div></div>
+      <div class="chip ${s.mode === "SEMI" ? "semi" : "alert"}">${s.mode}</div>
+    </div>
+
+    <div class="sec">
+      <h4><span>TRADE MANAGER</span><span>RISIKO 1.0%</span></h4>
+      <div class="row"><span class="k">Risiko / trade</span><span class="v">124.50 USC</span></div>
+      <div class="row"><span class="k">SL auto</span><span class="v">Swing · ATR×1.5</span></div>
+      <div class="row"><span class="k">TP</span><span class="v">RR 2.0</span></div>
+      <div class="row"><span class="k">BE · Partial · Trail</span><span class="v">1R · 50%@1R · ATR×1.5</span></div>
+      <div class="btns">
+        <div class="btn ${go ? "buy" : "off"}">BUY<small>lot 0.16 · SL 7.50</small></div>
+        <div class="btn ${go ? "sell" : "off"}">SELL<small>lot 0.15 · SL 8.10</small></div>
+      </div>
+      ${s.setup ? `<div class="setup">
+        <div class="t">SETUP A · SWEEP ASIA LOW · BUY LIMIT</div>
+        <div class="g">
+          <div><span>Entry</span>4183.50</div><div><span>SL</span>4176.00</div><div><span>TP</span>4203.00</div>
+          <div><span>RR</span>2.6</div><div><span>Lot</span>0.16</div><div><span>Luput</span>6 bar</div>
+        </div>
+        <div class="take ${go ? "" : "off"}">AMBIL TRADE</div>
+      </div>` : ""}
+    </div>
+
+    <div class="sec">
+      <h4><span>GATEKEEPER</span><span>${go ? "6/6" : "4/6"}</span></h4>
+      ${s.checks.map(c => chk(...c)).join("")}
+      <div class="status ${go ? "go" : "stop"}">${go ? "✓ BOLEH MASUK" : "✕ JANGAN MASUK"}<small>${s.reason}</small></div>
+    </div>
+
+    <div class="sec">
+      <h4><span>HARI INI</span><span>${s.day}</span></h4>
+      <div class="row"><span class="k">Trade</span><span class="v">${s.trades} / 3</span></div>
+      ${bar(s.trades / 3 * 100, s.trades >= 3 ? "var(--red)" : "var(--blue)")}
+      <div class="row"><span class="k">Rugi berturut</span><span class="v">${s.losses} / 2</span></div>
+      ${bar(s.losses / 2 * 100, s.losses >= 2 ? "var(--red)" : "var(--amber)")}
+      <div class="row"><span class="k">P/L hari ini</span><span class="v ${s.pl >= 0 ? "pos" : "neg"}">${s.pl >= 0 ? "+" : ""}${s.pl.toFixed(2)} USC</span></div>
+      <div class="row"><span class="k">Had rugi harian (3%)</span><span class="v">${s.lossUsed}</span></div>
+      <div class="row"><span class="k">Sasaran harian</span><span class="v">OFF</span></div>
+    </div>
+  </div>`;
+}
+
+const goState = {
+  go: true, mode: "SEMI", setup: true, day: "RABU", trades: 1, losses: 0, pl: 118.40, lossUsed: "0 / 373.50",
+  reason: "Kill zone London · 45 min lagi",
+  checks: [
+    ["ok", "Kill zone", "London"], ["ok", "Spread", "22 / 35 pt"], ["ok", "Berita USD", "tiada ±30m"],
+    ["ok", "Trade hari ini", "1 / 3"], ["ok", "Rugi berturut", "0 / 2"], ["ok", "Had rugi harian", "0.0 / 3%"],
+  ],
+};
+const stopState = {
+  go: false, mode: "ALERT_ONLY", setup: false, day: "KHAMIS", trades: 2, losses: 2, pl: -251.20, lossUsed: "251.20 / 373.50",
+  reason: "2 rugi berturut · kunci hingga esok 00:00",
+  checks: [
+    ["ok", "Kill zone", "New York"], ["warn", "Spread", "31 / 35 pt"], ["no", "Berita USD", "CPI 15:30"],
+    ["ok", "Trade hari ini", "2 / 3"], ["no", "Rugi berturut", "2 / 2"], ["ok", "Had rugi harian", "2.0 / 3%"],
+  ],
+};
+document.getElementById("chartPanel").innerHTML = panel(goState);
+document.getElementById("pGo").innerHTML = panel(goState);
+document.getElementById("pStop").innerHTML = panel(stopState);
+
+// ---------------- Chart ----------------
+// Deterministic price path built so every step of Setup A is visible.
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const bars = [];
+function push(o, c, wickUp, wickDn) {
+  bars.push({ o, c, h: Math.max(o, c) + wickUp, l: Math.min(o, c) - wickDn });
+}
+// Asia range (bars 0-23), oscillating between ~4180 and ~4202
+let p = 4190;
+const asiaTargets = [4194, 4198, 4201, 4197, 4192, 4187, 4183, 4181, 4185, 4190, 4195, 4199, 4196, 4191, 4186, 4182, 4180, 4183, 4187, 4191, 4189, 4186, 4188, 4187];
+for (const t of asiaTargets) { const o = p; p = t + (rnd() - .5) * 1.2; push(o, p, rnd() * 1.4, rnd() * 1.4); }
+bars[2].h = 4203.0;  // Asia high
+bars[16].l = 4178.6; // Asia low
+// Pre-London drift (24-35) with a fractal swing high at bar 33
+const pre = [4188.5, 4187.2, 4186.0, 4184.8, 4185.9, 4184.6, 4185.8, 4186.9, 4187.8, 4188.9, 4187.4, 4186.0];
+for (const t of pre) { const o = p; p = t; push(o, p, rnd() * 0.8 + .2, rnd() * 0.8 + .2); }
+bars[33].h = 4189.5;
+// London kill zone opens at bar 36: decline into the sweep
+for (const t of [4184.1, 4181.6, 4179.6, 4178.9]) { const o = p; p = t; push(o, p, .4, .6); }
+bars.push({ o: 4178.9, h: 4179.4, l: 4176.6, c: 4177.8 }); // 40 sweep below Asia low
+bars.push({ o: 4177.8, h: 4181.8, l: 4177.2, c: 4181.2 }); // 41 reclaim close above level
+bars.push({ o: 4181.2, h: 4190.6, l: 4180.9, c: 4190.1 }); // 42 displacement + BOS
+bars.push({ o: 4190.1, h: 4191.8, l: 4185.2, c: 4186.0 }); // 43 FVG = [41.h, 43.l]
+bars.push({ o: 4186.0, h: 4187.0, l: 4183.3, c: 4184.6 }); // 44 fills limit at 4183.50
+p = 4184.6;
+const rally = [4187.2, 4189.0, 4188.1, 4190.6, 4192.9, 4191.8, 4194.4, 4196.0, 4195.1, 4197.6, 4199.0, 4198.2, 4200.4, 4201.6, 4200.8, 4202.7, 4201.9, 4199.8, 4200.6, 4199.9];
+for (const t of rally) { const o = p; p = t; push(o, p, rnd() * 1.0 + .3, rnd() * 1.0 + .3); }
+bars[59].h = 4203.4; // TP hit (bar 59)
+
+const W = 1600, H = 990;
+const X0 = 400, X1 = 1500, Y0 = 40, Y1 = 940;
+const PMIN = 4166, PMAX = 4214;
+const N = 80, step = (X1 - X0) / N, bw = step * 0.6;
+const x = i => X0 + step * (i + 0.5);
+const y = v => Y0 + (PMAX - v) / (PMAX - PMIN) * (Y1 - Y0);
+const svg = [];
+const add = s => svg.push(s);
+const C = { green: "#2fbf71", red: "#e5534b", gold: "#e0b44c", blue: "#4c9be0", muted: "#8592a3", grid: "#1a212b" };
+const LEVELS = { asiaH: 4203.0, asiaL: 4178.6, pdh: 4211.4, pdl: 4169.8, entry: 4183.5, sl: 4176.0, tp: 4203.0 };
+
+add(`<rect width="${W}" height="${H}" fill="#0f141a"/>`);
+// London kill zone shading (bars 36-71)
+add(`<rect x="${x(36) - step / 2}" y="${Y0}" width="${step * 36}" height="${Y1 - Y0}" fill="#4c9be0" opacity="0.06"/>`);
+add(`<text x="${x(36) - step / 2 + 8}" y="${Y1 - 10}" fill="${C.blue}" font-size="12" font-family="Inter" font-weight="600" opacity=".8">KILL ZONE LONDON 09:00–12:00</text>`);
+// Grid + price axis
+for (let v = 4170; v <= 4210; v += 5) {
+  add(`<line x1="${X0}" x2="${X1}" y1="${y(v)}" y2="${y(v)}" stroke="${C.grid}"/>`);
+  add(`<text x="${X1 + 10}" y="${y(v) + 4}" fill="${C.muted}" font-size="12" font-family="JetBrains Mono">${v.toFixed(2)}</text>`);
+}
+for (let i = 0; i < N; i += 12) {
+  const mins = 6 * 60 + i * 5, hh = String(Math.floor(mins / 60)).padStart(2, "0"), mm = String(mins % 60).padStart(2, "0");
+  add(`<line x1="${x(i)}" x2="${x(i)}" y1="${Y0}" y2="${Y1}" stroke="${C.grid}"/>`);
+  add(`<text x="${x(i) - 16}" y="${Y1 + 24}" fill="${C.muted}" font-size="12" font-family="JetBrains Mono">${hh}:${mm}</text>`);
+}
+add(`<line x1="${X1}" x2="${X1}" y1="${Y0}" y2="${Y1}" stroke="#2a3340"/>`);
+
+// Asia box (extends off the left edge)
+add(`<rect x="${X0}" y="${y(LEVELS.asiaH)}" width="${x(23) + step / 2 - X0}" height="${y(LEVELS.asiaL) - y(LEVELS.asiaH)}" fill="${C.gold}" opacity=".07" stroke="${C.gold}" stroke-opacity=".5" stroke-dasharray="4 3"/>`);
+add(`<text x="${X0 + 8}" y="${y(LEVELS.asiaH) + 16}" fill="${C.gold}" font-size="12" font-family="Inter" font-weight="700">ASIA RANGE</text>`);
+// Level lines
+function level(v, label, color, dash, from = X0) {
+  add(`<line x1="${from}" x2="${X1}" y1="${y(v)}" y2="${y(v)}" stroke="${color}" stroke-width="1.2" stroke-dasharray="${dash}"/>`);
+  add(`<rect x="${X1 + 2}" y="${y(v) - 10}" width="92" height="20" rx="3" fill="${color}"/>`);
+  add(`<text x="${X1 + 8}" y="${y(v) + 4}" fill="#0b0f14" font-size="11.5" font-family="JetBrains Mono" font-weight="700">${v.toFixed(2)}</text>`);
+  add(`<text x="${X1 - 8}" y="${y(v) - 6}" text-anchor="end" fill="${color}" font-size="11.5" font-family="Inter" font-weight="700">${label}</text>`);
+}
+level(LEVELS.pdh, "PDH", "#9b7fd1", "6 4");
+level(LEVELS.pdl, "PDL", "#9b7fd1", "6 4");
+level(LEVELS.asiaL, "ASIA L", C.gold, "3 3", x(23));
+
+// FVG zone (from bar 41 to expiry)
+const fvgTop = 4185.2, fvgBot = 4181.8;
+add(`<rect x="${x(41)}" y="${y(fvgTop)}" width="${x(50) - x(41)}" height="${y(fvgBot) - y(fvgTop)}" fill="${C.blue}" opacity=".22" stroke="${C.blue}" stroke-opacity=".7"/>`);
+add(`<text x="${x(45) + 4}" y="${y(fvgBot) + 16}" fill="${C.blue}" font-size="12" font-family="Inter" font-weight="700">FVG</text>`);
+// Trade lines: entry / SL / TP drawn from the setup bar
+level(LEVELS.tp, "TP  Asia H", C.green, "", x(42));
+level(LEVELS.entry, "BUY LIMIT", C.gold, "", x(42));
+level(LEVELS.sl, "SL", C.red, "", x(42));
+// Risk / reward boxes
+add(`<rect x="${x(44)}" y="${y(LEVELS.tp)}" width="${x(59) - x(44)}" height="${y(LEVELS.entry) - y(LEVELS.tp)}" fill="${C.green}" opacity=".08"/>`);
+add(`<rect x="${x(44)}" y="${y(LEVELS.entry)}" width="${x(59) - x(44)}" height="${y(LEVELS.sl) - y(LEVELS.entry)}" fill="${C.red}" opacity=".10"/>`);
+add(`<text x="${x(67)}" y="${y(4193)}" fill="${C.green}" font-size="14" font-family="Inter" font-weight="800" text-anchor="middle">RR 2.6</text>`);
+
+// BOS line from swing high (bar 33) to break (bar 42)
+add(`<line x1="${x(33)}" x2="${x(42)}" y1="${y(4189.5)}" y2="${y(4189.5)}" stroke="#d7dde5" stroke-width="1.2" stroke-dasharray="2 3"/>`);
+add(`<text x="${x(37.5)}" y="${y(4189.5) - 7}" fill="#d7dde5" font-size="12" font-family="Inter" font-weight="800" text-anchor="middle">BOS</text>`);
+// Swing markers
+add(`<path d="M ${x(33) - 5} ${y(4189.5) - 14} l 5 7 l 5 -7 z" fill="${C.muted}"/>`);
+
+// Candles
+bars.forEach((b, i) => {
+  const up = b.c >= b.o, col = up ? C.green : C.red;
+  add(`<line x1="${x(i)}" x2="${x(i)}" y1="${y(b.h)}" y2="${y(b.l)}" stroke="${col}" stroke-width="1.2"/>`);
+  const top = y(Math.max(b.o, b.c)), hgt = Math.max(1.5, Math.abs(y(b.o) - y(b.c)));
+  add(`<rect x="${x(i) - bw / 2}" y="${top}" width="${bw}" height="${hgt}" fill="${col}"${i === 42 ? ` stroke="${C.gold}" stroke-width="1.5"` : ""}/>`);
+});
+
+// Callouts
+function callout(i, v, text, dy, color) {
+  const yy = y(v) + dy;
+  add(`<line x1="${x(i)}" x2="${x(i)}" y1="${y(v) + (dy > 0 ? 6 : -6)}" y2="${yy + (dy > 0 ? -12 : 4)}" stroke="${color}" stroke-width="1"/>`);
+  add(`<text x="${x(i)}" y="${yy + (dy > 0 ? 4 : 0)}" fill="${color}" font-size="12" font-family="Inter" font-weight="800" text-anchor="middle">${text}</text>`);
+}
+add(`<circle cx="${x(40)}" cy="${y(4176.6)}" r="9" fill="none" stroke="${C.gold}" stroke-width="2"/>`);
+callout(40, 4176.6, "① SWEEP", 58, C.gold);
+callout(41, 4177.2, "② RECLAIM", 92, C.gold);
+callout(42, 4190.6, "③ DISPLACEMENT", -40, C.gold);
+callout(44, 4183.3, "④ ENTRY ISI", 126, C.gold);
+add(`<circle cx="${x(59)}" cy="${y(4203.0)}" r="7" fill="none" stroke="${C.green}" stroke-width="2"/>`);
+callout(59, 4203.4, "⑤ TP", -26, C.green);
+
+document.getElementById("svg").innerHTML = svg.join("");
+document.body.dataset.view = (location.hash || "#chart").slice(1);
+</script>
+</body>
+</html>
