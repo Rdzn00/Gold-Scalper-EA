@@ -1,2 +1,175 @@
-# Gold-Scalper-EA
-Trading With Gold Scalper EA - BETA
+<div align="center">
+
+# 🥇 Gold Scalper EA
+
+**Toolkit MT5 untuk scalp XAUUSD M5 — dengan disiplin, bukan nasib.**
+
+![Status](https://img.shields.io/badge/status-BETA-orange)
+![Fasa](https://img.shields.io/badge/fasa-0%20Persediaan-yellow)
+![Platform](https://img.shields.io/badge/platform-MetaTrader%205-blue)
+![Simbol](https://img.shields.io/badge/simbol-XAUUSD.vxc%20M5-gold)
+![Mod](https://img.shields.io/badge/mod%20default-ALERT__ONLY-green)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
+</div>
+
+---
+
+## 🧭 Baca ni dulu setiap kali buka repo
+
+> **EA ni bukan mesin duit.** Ia alat untuk **ukur** strategi dengan data sebenar dan **kawal** diri dari trade emosi.
+>
+> Sasaran $25–50 sehari hanya masuk akal bila modal sepadan **dan** backtest buktikan ada edge.
+> Kalau data kata strategi gagal — kita terima, kita tak paksa.
+
+**5 sumpah projek ni:**
+
+1. 🔔 Default `ALERT_ONLY`. AUTO kena **naik pangkat**, bukan diberi.
+2. 🛑 Setiap order **mesti ada SL**. Tiada SL = tiada order.
+3. 📉 Risiko maksimum **2%** per trade — dikunci dalam kod.
+4. 🚫 Tiada martingale, grid, averaging down, recovery lot. Selamanya.
+5. 📊 Setup baru kekal **OFF** sampai lulus backtest out-of-sample.
+
+---
+
+## 📍 Kita kat mana sekarang?
+
+```
+[■■□□□□□□□□]  Fasa 0 — Persediaan
+```
+
+| Fasa | Apa | Status |
+|---|---|---|
+| **0** | Persediaan: repo, laptop + Remote Control, data broker, jawab soalan terbuka | 🟡 Sedang jalan |
+| **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | ⚪ Belum |
+| **2** | Mata: indicator GoldMapper + NewsFilter | ⚪ Belum |
+| **3** | Setup Sweep & ORB + **backtest** | ⚪ Belum |
+| **4** | Alert phone + laporan jurnal mingguan | ⚪ Belum |
+
+Pelan terperinci & senarai semak: **[`docs/PLAN.md`](docs/PLAN.md)**
+
+### ✅ Tugas aku seterusnya
+- [x] Buat repo GitHub
+- [ ] Jawab 14 soalan terbuka dalam [`docs/PLAN.md` §0.3](docs/PLAN.md#03-soalan-terbuka--perlu-jawapan-pemilik)
+- [ ] Hidupkan Remote Control di laptop (app desktop Claude → Settings → Claude Code → Remote Control)
+- [ ] Login MT5 akaun **demo cent**, download sejarah XAUUSD.vxc dari 2022
+- [ ] Masukkan MetaQuotes ID phone dalam MT5 (Tools → Options → Notifications)
+
+---
+
+## 🧠 Strategi ringkas
+
+### Setup A — Sweep + Reclaim *(utama)*
+Harga "sapu" liquidity (Asia High/Low atau PDH/PDL) dalam kill zone, lepas tu:
+
+```
+Sweep  →  Reclaim  →  Displacement  →  BOS  →  FVG  →  Limit entry di tengah FVG
+```
+SL bawah hujung sweep · TP ke liquidity bertentangan atau RR tetap.
+
+### Setup B — NY Opening Range Breakout *(perbandingan)*
+Range 15 minit dari 13:30 GMT → entry bila candle M5 tutup di luar range.
+
+### Kill zone (GMT)
+| Sesi | Masa |
+|---|---|
+| Range Asia | 00:00 – 06:00 |
+| 🇬🇧 London | 07:00 – 10:00 |
+| 🇺🇸 New York | 12:30 – 15:30 |
+
+---
+
+## 🛡️ Gatekeeper — penjaga pintu
+
+Sebelum **apa-apa** entry (termasuk butang manual), Gatekeeper semak:
+
+| Penapis | Default |
+|---|---|
+| Maks trade sehari | 3 |
+| Rugi berturut → kunci hingga esok | 2 |
+| Had rugi harian | 3% baki |
+| Spread maksimum | 35 point |
+| Berita USD impak tinggi | ±30 minit |
+| Hanya dalam kill zone | ON |
+
+Panel tunjuk **✅ BOLEH MASUK** atau **⛔ JANGAN MASUK**. Kunci kekal walaupun MT5 restart.
+
+---
+
+## 🎚️ Mod operasi
+
+| Mod | Apa jadi | Bila guna |
+|---|---|---|
+| `ALERT_ONLY` | Lukis setup + notifikasi phone. **Tiada order.** | Default |
+| `SEMI` | Panel sediakan entry/SL/TP/lot — kau klik "AMBIL TRADE" | Live, selepas lulus demo |
+| `AUTO` | EA buka order sendiri | Tester & demo dulu |
+
+### 🪜 Tangga ke AUTO
+```
+Tester lulus §8  →  Demo AUTO 4–8 minggu  →  Live SEMI  →  Live AUTO (lot minimum)
+```
+Turun pangkat serta-merta kalau drawdown live > drawdown backtest terburuk, atau jumpa bug.
+
+---
+
+## 📊 Kriteria LULUS backtest (out-of-sample)
+
+| Ukuran | Syarat |
+|---|---|
+| Bilangan trade | ≥ 100 |
+| Profit factor | ≥ 1.3 |
+| Expectancy | > 0 selepas spread |
+| Max drawdown | ≤ 20% |
+| Buang 3 trade terbesar | Masih positif |
+
+Data dibahagi **70% in-sample / 30% out-of-sample**. Optimasi hanya atas in-sample.
+
+---
+
+## 📁 Struktur repo
+
+```
+gold-scalper-ea/
+├── README.md              ← kau tengah baca ni
+├── SPEC.md                ← spesifikasi penuh strategi & peraturan
+├── CLAUDE.md              ← arahan untuk Claude Code
+├── docs/
+│   ├── PLAN.md            ← pelan fasa + soalan terbuka
+│   └── backtest-results.md  (Fasa 3)
+├── scripts/
+│   ├── compile.sh         (Fasa 1) compile semua + ringkasan log
+│   └── deploy.sh          (Fasa 1) salin ke folder MT5
+├── tools/                 skrip Python (jurnal, news.csv)
+└── MQL5/                  ← cermin folder MQL5 dalam MT5
+    ├── Experts/GoldScalper/     GoldScalperEA.mq5
+    ├── Indicators/GoldScalper/  GoldMapper.mq5
+    ├── Include/GoldScalper/     Sessions, Levels, Risk, Gatekeeper, ...
+    └── Files/GoldScalper/       news.csv, jurnal CSV
+```
+
+---
+
+## ⚙️ Cara guna (bila Fasa 1 siap)
+
+Laptop Linux, MT5 melalui Wine:
+
+```bash
+git pull                 # ambil kod terbaru
+./scripts/deploy.sh      # salin ke ~/.mt5/.../MQL5/
+./scripts/compile.sh     # compile — mesti 0 error, 0 warning
+```
+
+Lepas tu dalam MT5: drag `GoldScalperEA` ke chart **XAUUSD.vxc M5** pada akaun **demo**.
+
+---
+
+## ⚠️ Penafian
+
+Trading emas berisiko tinggi dan boleh hilang semua modal. Kod ni untuk pembelajaran dan ujian peribadi.
+Keputusan backtest tak menjamin keputusan masa depan. Jangan trade duit yang kau tak mampu hilang.
+
+<div align="center">
+
+*Disiplin dulu. Duit ikut kemudian.* 🔥
+
+</div>

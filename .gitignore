@@ -1,0 +1,20 @@
+# MT5 build output
+*.ex5
+*.ex4
+*.log
+
+# Journal and tester output (keep news.csv template only)
+MQL5/Files/GoldScalper/*.csv
+!MQL5/Files/GoldScalper/news.csv
+tester/
+reports/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / editor
+.DS_Store
+*.swp
+.vscode/
