@@ -66,6 +66,7 @@ Pelan terperinci & senarai semak: **[`docs/PLAN.md`](docs/PLAN.md)**
 
 ### ✅ Tugas aku seterusnya
 - [x] Buat repo GitHub
+- [ ] Ikut panduan pagi: **[`docs/fasa0-panduan.md`](docs/fasa0-panduan.md)** (clone → deploy → compile → GS_BrokerInfo)
 - [ ] Jawab 14 soalan terbuka dalam [`docs/PLAN.md` §0.3](docs/PLAN.md#03-soalan-terbuka--perlu-jawapan-pemilik)
 - [ ] Hidupkan Remote Control di laptop (app desktop Claude → Settings → Claude Code → Remote Control)
 - [ ] Login MT5 akaun **demo cent**, download sejarah XAUUSD.vxc dari 2022
@@ -151,16 +152,18 @@ gold-scalper-ea/
 ├── CLAUDE.md              ← arahan untuk Claude Code
 ├── docs/
 │   ├── PLAN.md            ← pelan fasa + soalan terbuka
+│   ├── fasa0-panduan.md   ← langkah persediaan laptop & MT5
 │   ├── mockups/           ← gambar rupa EA + sumber HTML
 │   └── backtest-results.md  (Fasa 3)
 ├── scripts/
-│   ├── compile.sh         (Fasa 1) compile semua + ringkasan log
-│   └── deploy.sh          (Fasa 1) salin ke folder MT5
+│   ├── compile.sh         ✅ compile semua + ringkasan log
+│   └── deploy.sh          ✅ salin ke folder MT5
 ├── tools/                 skrip Python (jurnal, news.csv)
 └── MQL5/                  ← cermin folder MQL5 dalam MT5
     ├── Experts/GoldScalper/     GoldScalperEA.mq5
     ├── Indicators/GoldScalper/  GoldMapper.mq5
     ├── Include/GoldScalper/     Sessions, Levels, Risk, Gatekeeper, ...
+    ├── Scripts/GoldScalper/     GS_BrokerInfo.mq5 (spesifikasi broker)
     └── Files/GoldScalper/       news.csv, jurnal CSV
 ```
 

@@ -33,6 +33,9 @@ Peraturan emas: **satu fasa satu masa**. Fasa seterusnya tak mula selagi fasa se
 | 5 | Pasang app MT5 di phone, ambil **MetaQuotes ID**, masukkan dalam MT5 laptop (Tools → Options → Notifications) | `SendNotification` ke phone |
 
 ### 0.2 Data broker yang Claude akan semak sendiri (melalui skrip kecil)
+
+> ✅ Skrip dah siap: `MQL5/Scripts/GoldScalper/GS_BrokerInfo.mq5` (baca sahaja, tiada order). Cara jalankan: [`docs/fasa0-panduan.md`](fasa0-panduan.md).
+
 - Path sebenar folder MT5 (`~/.mt5/drive_c/Program Files/...`).
 - Spesifikasi simbol `XAUUSD.vxc`: digits, point, contract size, tick value/size, lot min/max/step, stops level, freeze level, mata wang akaun.
 - **GMT offset server** broker sekarang (banding masa server vs UTC).
@@ -74,7 +77,7 @@ Cadangan Claude ditanda **(cadangan)** — pemilik boleh setuju atau ubah.
 ### 0.4 Selesai Fasa 0 bila
 - [x] Repo wujud (`Rdzn00/Gold-Scalper-EA`) & Claude boleh push
 - [ ] Remote Control jalan, Claude boleh compile fail ujian "hello world"
-- [ ] Spesifikasi simbol & GMT offset direkod dalam `docs/broker.md`
+- [ ] Spesifikasi simbol & GMT offset direkod dalam `docs/broker_info.txt` (output GS_BrokerInfo)
 - [ ] Soalan 0.3 dijawab & SPEC.md dikemas kini
 
 ---
@@ -86,8 +89,8 @@ Matlamat: EA boleh dipasang di chart, tunjuk panel, butang BUY/SELL manual denga
 ### Urutan kerja (setiap langkah = 1 commit kecil)
 | # | Item | Isi | Cara uji |
 |---|---|---|---|
-| 1.1 | `scripts/compile.sh` | Compile semua `.mq5`, cetak ringkasan error/warning dari log | Compile fail kosong → "0 error, 0 warning" |
-| 1.2 | `scripts/deploy.sh` | Salin source repo → folder MQL5 | Fail muncul dalam Navigator MT5 |
+| 1.1 ✅ | `scripts/compile.sh` | Compile semua `.mq5`, cetak ringkasan error/warning dari log | Compile fail kosong → "0 error, 0 warning" |
+| 1.2 ✅ | `scripts/deploy.sh` | Salin source repo → folder MQL5 | Fail muncul dalam Navigator MT5 |
 | 1.3 | `Sessions.mqh` | GMT↔server, kill zone, range Asia, "hari" | Skrip ujian cetak masa untuk beberapa tarikh (termasuk tarikh DST) |
 | 1.4 | `Risk.mqh` | Kira lot ikut tick value/size/step, bundar ke bawah, had keras 2%, `MaxLot`, skip jika < lot min | Skrip ujian: bandingkan dengan kiraan tangan untuk 5 kes (SL kecil, besar, baki kecil, dll.) |
 | 1.5 | `Journal.mqh` | CSV setiap trade: masa, arah, entry, SL, TP, lot, R, hasil, setup, status Gatekeeper, sesi | Buka trade demo → semak baris CSV |
@@ -173,3 +176,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 |---|---|
 | 2026-12-13 | Compile melalui Remote Control laptop pemilik (pilihan 2). Mula bila laptop on. |
 | 2026-12-13 | Repo GitHub `Rdzn00/Gold-Scalper-EA` disediakan: struktur folder cermin MQL5, README, SPEC, PLAN. |
+| 2026-12-13 | `deploy.sh`, `compile.sh` (diuji dengan MT5 palsu) dan skrip `GS_BrokerInfo` siap. Belum compile dengan MetaEditor sebenar. |
