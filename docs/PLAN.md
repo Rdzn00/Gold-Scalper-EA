@@ -34,7 +34,15 @@ Peraturan emas: **satu fasa satu masa**. Fasa seterusnya tak mula selagi fasa se
 
 ### 0.2 Data broker yang Claude akan semak sendiri (melalui skrip kecil)
 
-> ✅ Skrip dah siap: `MQL5/Scripts/GoldScalper/GS_BrokerInfo.mq5` (baca sahaja, tiada order). Cara jalankan: [`docs/fasa0-panduan.md`](fasa0-panduan.md).
+> ✅ **Keputusan (JustMarkets-Demo6, 2026-12-16)** — penuh dalam [`broker_info.txt`](broker_info.txt):
+> - GMT offset **+2** (Disember). Musim panas berkemungkinan +3 → soalan #1 (DST) masih terbuka.
+> - `XAUUSD.m`: **2 digit, point = 0.01**. 35 point = $0.35. Spread biasa 26 point.
+> - 0.01 lot = **$1 per $1 gerak harga**. Lot min/step 0.01. Stops level 0. Filling **FOK sahaja** (set dalam CTrade).
+> - Pasaran tutup **00:00–01:00 masa server** setiap hari. Swap mahal (−71/−84) → elak tahan semalaman.
+> - Sejarah M5 dalam terminal hanya dari 2026-11-09; server ada dari 2011 → perlu muat turun sebelum backtest.
+> - **Baki $100 → lot 0.00 untuk risiko 1% dengan SL $5 → semua trade di-skip.** Perlu keputusan jenis akaun.
+>
+> Skrip: `MQL5/Scripts/GoldScalper/GS_BrokerInfo.mq5` (baca sahaja, tiada order). Cara jalankan: [`docs/fasa0-panduan.md`](fasa0-panduan.md).
 
 - Path sebenar folder MT5 (`~/.mt5/drive_c/Program Files/...`).
 - Spesifikasi simbol `XAUUSD.m`: digits, point, contract size, tick value/size, lot min/max/step, stops level, freeze level, mata wang akaun.
@@ -43,7 +51,7 @@ Peraturan emas: **satu fasa satu masa**. Fasa seterusnya tak mula selagi fasa se
 
 ### 0.3 Soalan terbuka — PERLU jawapan pemilik
 
-> **Status: BELUM DIJAWAB (0/14).** Pemilik akan fikir dulu — Claude ingatkan di awal sesi.
+> **Status: 1/14 dijawab (#5 oleh data broker).** Pemilik akan fikir dulu — Claude ingatkan di awal sesi.
 Ikut CLAUDE.md: "jangan reka peraturan sendiri". Ini perkara yang SPEC tak jelas.
 Cadangan Claude ditanda **(cadangan)** — pemilik boleh setuju atau ubah.
 
@@ -57,7 +65,7 @@ Cadangan Claude ditanda **(cadangan)** — pemilik boleh setuju atau ubah.
 
 **Unit & ukuran**
 4. **"Pip" emas** untuk `MaxSL_Pips`: 1 pip = 0.10 atau 0.01? (cadangan) Guna input dalam **harga** ($), contoh `MaxSL_Price = 8.0`, elak kekeliruan.
-5. **Spread 35 point** — bergantung digits broker (2 atau 3). Claude sahkan selepas semak simbol.
+5. ~~**Spread 35 point** — bergantung digits broker.~~ ✅ **Dijawab oleh data:** `XAUUSD.m` 2 digit → 35 point = $0.35.
 
 **Gatekeeper**
 6. **Had rugi harian 3%** dikira dari baki awal hari, atau equity semasa (termasuk floating)? (cadangan) Baki awal hari + floating.
@@ -77,7 +85,7 @@ Cadangan Claude ditanda **(cadangan)** — pemilik boleh setuju atau ubah.
 ### 0.4 Selesai Fasa 0 bila
 - [x] Repo wujud (`Rdzn00/Gold-Scalper-EA`) & Claude boleh push
 - [ ] Remote Control jalan, Claude boleh compile fail ujian "hello world"
-- [ ] Spesifikasi simbol & GMT offset direkod dalam `docs/broker_info.txt` (output GS_BrokerInfo)
+- [x] Spesifikasi simbol & GMT offset direkod dalam `docs/broker_info.txt` (output GS_BrokerInfo, 2026-12-16)
 - [ ] Soalan 0.3 dijawab & SPEC.md dikemas kini
 
 ---

@@ -1,0 +1,59 @@
+==================== GOLD SCALPER — BROKER INFO ====================
+Generated (server time): 2026.12.16 05:09:01
+Terminal build:          6411
+
+---- ACCOUNT ----
+Company:        Just Global Markets Ltd.
+Server:         JustMarkets-Demo6
+Trade mode:     ACCOUNT_TRADE_MODE_DEMO
+Currency:       USD
+Balance:        100.00
+Leverage:       1:2000
+
+---- SERVER TIME ----
+Server time:    2026.12.16 05:09:01
+GMT time:       2026.12.16 03:09:01
+GMT offset now: 2.0 h   <-- BrokerGMTOffset candidate
+(Depends on the laptop clock being correct. Many brokers switch +2/+3 with US/EU DST.)
+
+---- SYMBOL XAUUSD.m ----
+Description:    GOLD vs US Dollar
+Profit ccy:     USD
+Margin ccy:     XAU
+Calc mode:      SYMBOL_CALC_MODE_FOREX
+Trade mode:     SYMBOL_TRADE_MODE_FULL
+Execution:      SYMBOL_TRADE_EXECUTION_MARKET
+Filling:        FOK (raw 1)
+Digits:         2
+Point:          0.01000000
+Contract size:  100.00
+Tick size:      0.01000000
+Tick value:     1.000000  (profit 1.000000 / loss 1.000000)
+Volume min:     0.01
+Volume max:     100.00
+Volume step:    0.01
+Volume limit:   0.00  (0 = no limit)
+Stops level:    0 points = 0.00 price
+Freeze level:   0 points
+Spread now:     26 points = 0.26 price (floating)
+Swap long/short:-71.04 / -84.12
+
+---- DERIVED (for Risk.mqh) ----
+Money per 1.0 price move, 1 lot:    100.0000 USD
+Money per 1.0 price move, min lot:  1.0000
+35 points of spread in price:       0.35
+Example: risk 1.00% = 1.00, SL 5.00 price -> lot 0.00  (BELOW min lot -> trade would be skipped)
+
+---- HISTORY (M5) ----
+Bars in terminal:        7445
+First date in terminal:  2026.11.09
+First date on server:    2011.11.02
+
+---- SPREAD BY SERVER HOUR (last 20 days, points) ----
+Hour  Avg    Max    Bars
+01..20  26.0  26  252-264 each hour
+21    26.0   26     243
+22    26.0   26     228
+23    26.0   26     228
+(No bars at server hour 00: daily trading break.)
+(Bar spread is the minimum spread seen in each bar; real spikes can be higher.)
