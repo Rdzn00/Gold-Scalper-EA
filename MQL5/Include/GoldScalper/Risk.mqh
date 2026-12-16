@@ -32,6 +32,9 @@ public:
    bool              Init(const string symbol, const double riskPct, const double maxLot, string &err);
 
    double            EffectiveRiskPct(void) const { return MathMin(m_riskPct, GS_HARD_MAX_RISK_PCT); }
+   //--- Runtime change from the panel. The 2% hard cap still applies in
+   //    EffectiveRiskPct() and CalcLotPure(), whatever is set here.
+   bool              SetRiskPct(const double pct)  { if(pct <= 0.0) return false; m_riskPct = MathMin(pct, GS_HARD_MAX_RISK_PCT); return true; }
    double            MaxLot(void) const           { return m_maxLot; }
    static void       ResetResult(GsLotResult &r)  { r.lot = 0.0; r.riskMoney = 0.0; r.riskPct = 0.0; r.reason = ""; }
 

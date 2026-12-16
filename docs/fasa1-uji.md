@@ -54,11 +54,11 @@ Kalau ada FAIL, paste baris FAIL tu kepada Claude.
 6. OK.
 
 ✅ Semak:
-- Panel gelap muncul di kiri atas: TRADE MANAGER → butang BUY/SELL → GATEKEEPER → HARI INI.
+- Panel gelap (v2, lihat [`panel-v2/README.md`](panel-v2/README.md)) muncul di kiri atas: header → 3 stat → kad status (STANDBY / CLEARED TO TRADE / LOCKED) → ORDER (butang BUY/SELL) → SESSION → footer.
 - Tab Experts: tiada error merah. Ada mesej init EA.
-- Panel tunjuk lot pada butang (contoh `BUY 0.03`) dan "Jarak SL beli / jual".
-- Kalau jarak SL ada tanda `!` (contoh `0.51!`), SL swing terlalu dekat — bawah had minimum (yang lebih besar antara 0.5×ATR dan 3×spread). Butang tunjuk `-` dan kalau ditekan, EA batalkan + catat `SKIP` dalam jurnal. Kalau kau yakin dengan setup tu, tukar "Manual SL mode" ke ATR.
-- Gatekeeper: di luar kill zone mesti tunjuk **X Kill zone** dan **JANGAN MASUK**. Itu betul.
+- Panel tunjuk lot pada butang (contoh `BUY 0.03`) dan di bawahnya jarak SL + risiko $ (contoh `SL 5.58 · $16.74`).
+- Kalau bawah butang tulis `SL 0.51 too close`, SL swing terlalu dekat — bawah had minimum (yang lebih besar antara 0.5×ATR dan 3×spread). Butang tunjuk `-` dan kalau ditekan, EA batalkan + catat `SKIP` dalam jurnal. Kalau kau yakin dengan setup tu, tukar "Manual SL mode" ke ATR.
+- Gatekeeper: di luar kill zone mesti tunjuk titik merah **Kill zone · Outside** dan kad kuning **STANDBY**. Itu betul.
   - London KZ = 09:00–12:00 masa server (Disember). New York KZ = 14:30–17:30 masa server.
 
 ---
@@ -99,7 +99,7 @@ Dalam tester visual, MT5 **tak hantar klik butang** ke EA. Jadi untuk uji, guna 
 4. Tengok:
    - Harga capai **+1R** → SL pindah ke entry (BE), separuh lot ditutup (partial 50%).
    - Selepas itu SL ikut harga sejauh 1.5 × ATR (trailing). SL **tak pernah** bergerak ke belakang.
-   - Selepas 2 rugi berturut / 3 trade sehari → panel **Kunci harian**, tiada trade TEST lagi hari tu. Esoknya sambung.
+   - Selepas 2 rugi berturut / 3 trade sehari → panel **LOCKED**, tiada trade TEST lagi hari tu. Esoknya sambung.
 5. Lepas habis: tab **Graph / Backtest / Journal** dalam tester. Jurnal CSV tester ada dalam folder agent tester (`Tester/Agent-*/MQL5/Files/GoldScalper/`), bukan folder biasa.
 
 ## Langkah 6 — Kunci Gatekeeper (paling penting)
@@ -109,7 +109,7 @@ Uji di **demo** dengan input kecil supaya cepat:
 **A. Rugi berturut**
 1. Tukar input `Max consecutive losses = 1`.
 2. Buka trade kecil, tutup secara manual bila rugi.
-3. ✅ Panel: **Kunci harian** + JANGAN MASUK. Alert + notifikasi phone keluar. Jurnal ada baris `LOCK`.
+3. ✅ Panel: kad merah **LOCKED** ("Loss streak limit hit · resumes …"), butang BUY/SELL pudar dan tak bertindak bila ditekan. Alert + notifikasi phone keluar. Jurnal ada baris `LOCK`.
 
 **B. Had rugi harian**
 1. Tukar `Daily loss limit % = 0.5` ($10).

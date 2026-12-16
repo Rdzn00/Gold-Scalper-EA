@@ -158,6 +158,7 @@ gold-scalper-ea/
 │   ├── PLAN.md            ← pelan fasa + soalan terbuka
 │   ├── fasa0-panduan.md   ← langkah persediaan laptop & MT5
 │   ├── fasa1-uji.md       ← cara uji Fasa 1 (EA, panel, Gatekeeper)
+│   ├── panel-v2/          ← spesifikasi panel v2, cara pasang font & uji
 │   ├── mockups/           ← gambar rupa EA + sumber HTML
 │   └── backtest-results.md  (Fasa 3)
 ├── scripts/
