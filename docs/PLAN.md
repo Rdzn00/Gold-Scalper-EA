@@ -29,7 +29,7 @@ Peraturan emas: **satu fasa satu masa**. Fasa seterusnya tak mula selagi fasa se
 | 1 | ~~Buat repo GitHub~~ ✅ `Rdzn00/Gold-Scalper-EA` | Simpan source + sejarah perubahan |
 | 2 | Hidupkan Remote Control (app desktop Claude → Settings → Claude Code → Remote Control), kongsi folder projek | Claude boleh compile & baca log sendiri |
 | 3 | Pastikan MT5 (Wine) jalan & login **akaun demo cent** | Ujian Fasa 1 |
-| 4 | Download sejarah XAUUSD.vxc M5 + tick seberapa jauh boleh (sasaran 2022→) | Backtest Fasa 3 |
+| 4 | Download sejarah XAUUSD.m M5 + tick seberapa jauh boleh (sasaran 2022→) | Backtest Fasa 3 |
 | 5 | Pasang app MT5 di phone, ambil **MetaQuotes ID**, masukkan dalam MT5 laptop (Tools → Options → Notifications) | `SendNotification` ke phone |
 
 ### 0.2 Data broker yang Claude akan semak sendiri (melalui skrip kecil)
@@ -37,7 +37,7 @@ Peraturan emas: **satu fasa satu masa**. Fasa seterusnya tak mula selagi fasa se
 > ✅ Skrip dah siap: `MQL5/Scripts/GoldScalper/GS_BrokerInfo.mq5` (baca sahaja, tiada order). Cara jalankan: [`docs/fasa0-panduan.md`](fasa0-panduan.md).
 
 - Path sebenar folder MT5 (`~/.mt5/drive_c/Program Files/...`).
-- Spesifikasi simbol `XAUUSD.vxc`: digits, point, contract size, tick value/size, lot min/max/step, stops level, freeze level, mata wang akaun.
+- Spesifikasi simbol `XAUUSD.m`: digits, point, contract size, tick value/size, lot min/max/step, stops level, freeze level, mata wang akaun.
 - **GMT offset server** broker sekarang (banding masa server vs UTC).
 - Spread biasa ikut sesi (Asia/London/NY).
 
@@ -177,3 +177,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-13 | Compile melalui Remote Control laptop pemilik (pilihan 2). Mula bila laptop on. |
 | 2026-12-13 | Repo GitHub `Rdzn00/Gold-Scalper-EA` disediakan: struktur folder cermin MQL5, README, SPEC, PLAN. |
 | 2026-12-13 | `deploy.sh`, `compile.sh` (diuji dengan MT5 palsu) dan skrip `GS_BrokerInfo` siap. Belum compile dengan MetaEditor sebenar. |
+| 2026-12-16 | Broker: JustMarkets, simbol `XAUUSD.m` (ganti `XAUUSD.vxc`). Akaun demo Standard $100 — terlalu kecil untuk risiko 2% dengan SL emas biasa; pemilik pilih: demo cent / naikkan baki demo. **BELUM DIPUTUSKAN.** |

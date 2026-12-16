@@ -7,7 +7,7 @@
 ![Status](https://img.shields.io/badge/status-BETA-orange)
 ![Fasa](https://img.shields.io/badge/fasa-0%20Persediaan-yellow)
 ![Platform](https://img.shields.io/badge/platform-MetaTrader%205-blue)
-![Simbol](https://img.shields.io/badge/simbol-XAUUSD.vxc%20M5-gold)
+![Simbol](https://img.shields.io/badge/simbol-XAUUSD.m%20M5-gold)
 ![Mod](https://img.shields.io/badge/mod%20default-ALERT__ONLY-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
@@ -69,7 +69,7 @@ Pelan terperinci & senarai semak: **[`docs/PLAN.md`](docs/PLAN.md)**
 - [ ] Ikut panduan pagi: **[`docs/fasa0-panduan.md`](docs/fasa0-panduan.md)** (clone → deploy → compile → GS_BrokerInfo)
 - [ ] Jawab 14 soalan terbuka dalam [`docs/PLAN.md` §0.3](docs/PLAN.md#03-soalan-terbuka--perlu-jawapan-pemilik)
 - [ ] Hidupkan Remote Control di laptop (app desktop Claude → Settings → Claude Code → Remote Control)
-- [ ] Login MT5 akaun **demo cent**, download sejarah XAUUSD.vxc dari 2022
+- [ ] Login MT5 akaun **demo JustMarkets**, download sejarah XAUUSD.m dari 2022
 - [ ] Masukkan MetaQuotes ID phone dalam MT5 (Tools → Options → Notifications)
 
 ---
@@ -179,7 +179,7 @@ git pull                 # ambil kod terbaru
 ./scripts/compile.sh     # compile — mesti 0 error, 0 warning
 ```
 
-Lepas tu dalam MT5: drag `GoldScalperEA` ke chart **XAUUSD.vxc M5** pada akaun **demo**.
+Lepas tu dalam MT5: drag `GoldScalperEA` ke chart **XAUUSD.m M5** pada akaun **demo**.
 
 ---
 

@@ -13,7 +13,7 @@
 #property script_show_inputs
 
 input group "Symbol"
-input string InpSymbol      = "XAUUSD.vxc"; // Symbol to inspect
+input string InpSymbol      = "XAUUSD.m"; // Symbol to inspect
 input group "Spread statistics"
 input int    InpSpreadDays  = 20;           // Days of M5 history used for spread-by-hour
 input group "Lot example"

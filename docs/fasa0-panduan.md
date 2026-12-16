@@ -39,9 +39,9 @@ export MT5_DIR="$HOME/.mt5/drive_c/Program Files/NamaLain MT5"
 
 ## Langkah 4 — Jalankan `GS_BrokerInfo` di MT5 (akaun DEMO)
 
-1. Buka MT5, login **akaun demo cent**.
-2. Market Watch → pastikan `XAUUSD.vxc` ada (klik kanan → Show All jika tiada).
-3. Buka chart **XAUUSD.vxc M5**, scroll ke kiri sikit supaya sejarah dimuat turun.
+1. Buka MT5, login **akaun demo JustMarkets** (jangan akaun live).
+2. Market Watch → pastikan `XAUUSD.m` ada (klik kanan → Show All jika tiada).
+3. Buka chart **XAUUSD.m M5**, scroll ke kiri sikit supaya sejarah dimuat turun.
 4. Navigator → Scripts → GoldScalper → **GS_BrokerInfo** → drag ke chart → OK.
 5. Keputusan keluar di tab **Experts** dan disimpan ke:
    `~/.mt5/drive_c/Program Files/MetaTrader 5/MQL5/Files/GoldScalper/broker_info.txt`
@@ -66,7 +66,7 @@ Claude akan baca fail ni untuk sahkan: digits, nilai "point" (soalan #5), GMT of
 ## Langkah 6 — Download sejarah untuk backtest (boleh buat sambil lalu)
 
 1. Tools → Options → Charts → **Max bars in chart** = Unlimited.
-2. Buka chart XAUUSD.vxc M5, tekan `Home` berulang kali sampai tak bergerak lagi (muat turun sejarah lama).
+2. Buka chart XAUUSD.m M5, tekan `Home` berulang kali sampai tak bergerak lagi (muat turun sejarah lama).
 3. Strategy Tester nanti akan muat turun tick sebenar sendiri bila dijalankan pertama kali.
 
 ## Langkah 7 — Notifikasi phone
