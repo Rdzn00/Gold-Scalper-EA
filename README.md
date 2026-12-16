@@ -51,13 +51,13 @@
 ## 📍 Kita kat mana sekarang?
 
 ```
-[■■■□□□□□□□]  Fasa 0 ✅ siap → Fasa 1 — Asas (kod ditulis, tunggu compile & uji)
+[■■■□□□□□□□]  Fasa 0 ✅ siap → Fasa 1 — uji demo (compile CLEAN, SelfTest 35/35)
 ```
 
 | Fasa | Apa | Status |
 |---|---|---|
 | **0** | Persediaan: repo, laptop, data broker, jawab soalan terbuka | ✅ Siap |
-| **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | 🟡 Kod ditulis — uji: [`docs/fasa1-uji.md`](docs/fasa1-uji.md) |
+| **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | 🟡 Uji demo — compile CLEAN, SelfTest 35/35, tester OK. Cara uji: [`docs/fasa1-uji.md`](docs/fasa1-uji.md) |
 | **2** | Mata: indicator GoldMapper + NewsFilter | ⚪ Belum |
 | **3** | Setup Sweep & ORB + **backtest** | ⚪ Belum |
 | **4** | Alert phone + laporan jurnal mingguan | ⚪ Belum |
@@ -71,6 +71,10 @@ Pelan terperinci & senarai semak: **[`docs/PLAN.md`](docs/PLAN.md)**
 - [x] Notifikasi phone (MetaQuotes ID) diuji
 - [x] Jawab 14 soalan terbuka ([`docs/PLAN.md` §0.3](docs/PLAN.md#03-soalan-terbuka--perlu-jawapan-pemilik)) → SPEC dikemas kini
 - [ ] *(Pilihan)* Remote Control supaya Claude boleh compile sendiri
+- [x] Fasa 1: compile CLEAN, SelfTest 35/35, tester (BE/partial/trail) OK
+- [ ] Fasa 1: set Gatekeeper ke default (3 trade / 2 rugi / 3%), buat 10+ trade manual demo dalam kill zone
+- [ ] Fasa 1: paste `journal.csv` untuk disemak
+- [ ] Fasa 1: uji kunci kekal lepas restart MT5
 
 ---
 
