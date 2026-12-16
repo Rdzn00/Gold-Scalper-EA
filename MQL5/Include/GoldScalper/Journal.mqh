@@ -9,6 +9,7 @@
 //|   CLOSE    position fully closed                                 |
 //|   SKIP     trade not sent (e.g. "risiko terlalu kecil", cancel)  |
 //|   LOCK     Gatekeeper locked for the day                         |
+//|   SETUP    a setup signal (Setup A/B), with the Gatekeeper state  |
 //| The weekly Python report (Phase 4) reads this file.              |
 //+------------------------------------------------------------------+
 #ifndef GS_JOURNAL_MQH

@@ -136,11 +136,15 @@ Selesai bila: indicator betul di chart (banding mata kasar dengan paras sebenar)
 
 ## FASA 3 — Setup + Backtest (fasa paling penting)
 
-### 3.1 Bina
-- `SetupSweep.mqh` (7 langkah §5A) + lukisan atas chart + alert.
-- `SetupORB.mqh` (§5B).
-- Mod ALERT_ONLY / SEMI / AUTO disambung.
-- **Semak mata dulu:** jalankan tester visual, tengok 20–30 setup satu-satu — betul ikut peraturan? Baru backtest penuh.
+### Langkah (pelan dipersetujui 2026-12-16)
+| # | Siapa | Apa | Status |
+|---|---|---|---|
+| 3.1 | Claude | `SetupSweep.mqh` (SPEC §5A disemak) + `SetupDraw.mqh` + alert ditapis Gatekeeper + jurnal `SETUP` | 📝 kod ditulis |
+| 3.2 | Pemilik + Claude | Tester visual: semak 20–30 setup satu-satu, betulkan bug | ⬜ |
+| 3.3 | Claude | `SetupORB.mqh` (§5B, default OFF) + mod SEMI (butang AMBIL TRADE) + AUTO (tester/demo) | ⬜ |
+| 3.4 | Claude | `scripts/bt_report.py` (kira kriteria §8 dari jurnal tester) + panduan backtest BM | ⬜ |
+| 3.5 | Pemilik jalan, Claude analisis | IS → pilih tetapan → OOS sekali → `docs/backtest-results.md` | ⬜ |
+| 3.6 | Pemilik | Jika lulus: forward test demo 1 bulan (AUTO) | ⬜ |
 
 ### 3.2 Backtest (§8)
 1. Data: real ticks, 2022 → sekarang. Bahagi **70% in-sample / 30% out-of-sample** (tarikh potong direkod).
@@ -207,3 +211,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-16 | **Fasa 1 SIAP** (menurut pemilik): ujian demo, tiga keadaan panel, trade dari laci order dan kunci kekal lepas restart semua OK. Jurnal belum disemak oleh Claude. Seterusnya: logo, kemudian Fasa 2. |
 | 2026-12-16 | Fasa 2 kod ditulis di `claude/fasa2`: `GoldMapper` (PDH/PDL, kotak Asia, kill zone, swing, berita), `NewsFilter` (kalendar MT5 live, `news.csv` dalam tester), Gatekeeper sekat 30 min sebelum/selepas berita USD impak tinggi, skrip `GS_NewsToCsv`, SelfTest 48 semakan. Menunggu compile & uji (`docs/fasa2-uji.md`). |
 | 2026-12-16 | Fasa 2 compile CLEAN di laptop: 5 fail (EA, GoldMapper, 3 skrip), 0 error, 0 warning. |
+| 2026-12-16 | **Fasa 2 SIAP** (pemilik: semua betul). **Mandat baru:** pemilik serah keputusan strategi kepada Claude — Claude cadang/ubah, kemudian lapor apa yang diubah. Pelan Fasa 3 dipersetujui; SPEC §5A dan §8 disemak semula (lihat tanda [baru]). |
