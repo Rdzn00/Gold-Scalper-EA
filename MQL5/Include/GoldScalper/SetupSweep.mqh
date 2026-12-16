@@ -253,8 +253,9 @@ void CSetupSweep::BuildLevels(const datetime barTime)
       datetime ae = m_sessions.ServerAt(day, m_sessions.AsiaEndMin());
       if(ae <= as)
          ae += 86400;
-      double hi, lo;
-      if(CLevels::RangeHL(m_symbol, as, ae, hi, lo))
+      double hi = 0.0, lo = 0.0;
+      // Only a finished Asia range is a level (it is rebuilt once it ends).
+      if(barTime >= ae && CLevels::RangeHL(m_symbol, as, ae, hi, lo))
         {
          m_levels[m_nLevels].name = "Asia H"; m_levels[m_nLevels].price = hi; m_levels[m_nLevels].isLow = false;
          m_levels[m_nLevels].activeFrom = ae; m_levels[m_nLevels].used = false; m_nLevels++;
@@ -264,7 +265,7 @@ void CSetupSweep::BuildLevels(const datetime barTime)
      }
    if(m_p.usePDHL)
      {
-      double hi, lo;
+      double hi = 0.0, lo = 0.0;
       if(CLevels::PrevDayHL(m_symbol, barTime, hi, lo))
         {
          m_levels[m_nLevels].name = "PDH"; m_levels[m_nLevels].price = hi; m_levels[m_nLevels].isLow = false;
