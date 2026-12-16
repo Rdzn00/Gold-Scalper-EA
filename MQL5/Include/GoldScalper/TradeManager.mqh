@@ -99,10 +99,11 @@ double CTradeManager::RiskMoney(const long positionId)
 //+------------------------------------------------------------------+
 string CTradeManager::Describe(void) const
   {
-   const string be = m_useBE ? DoubleToString(m_beAtR, 1) + "R" : "OFF";
-   const string pc = m_usePartial ? DoubleToString(m_partialPct, 0) + "%@" + DoubleToString(m_tp1R, 1) + "R" : "OFF";
-   const string tr = m_useTrail ? "ATRx" + DoubleToString(m_trailATR, 1) + " step " + DoubleToString(m_trailStep, 2) : "OFF";
-   return be + " | " + pc + " | " + tr;
+   // Compact so it fits the panel row: "BE1.0R P50%@1.0R T1.5ATR/0.50"
+   const string be = m_useBE ? "BE" + DoubleToString(m_beAtR, 1) + "R" : "BE-";
+   const string pc = m_usePartial ? "P" + DoubleToString(m_partialPct, 0) + "%@" + DoubleToString(m_tp1R, 1) + "R" : "P-";
+   const string tr = m_useTrail ? "T" + DoubleToString(m_trailATR, 1) + "ATR/" + DoubleToString(m_trailStep, 2) : "T-";
+   return be + " " + pc + " " + tr;
   }
 
 //+------------------------------------------------------------------+

@@ -189,7 +189,7 @@ void CPanel::Update(const GsPanelData &d, CGatekeeper &gk)
    y = Row(y, "risk", "Risiko / trade", d.riskLine, GS_C_TEXT);
    y = Row(y, "sl", "SL auto", d.slLine, GS_C_TEXT);
    y = Row(y, "tp", "TP", d.tpLine, GS_C_TEXT);
-   y = Row(y, "tm", "BE | Partial | Trail", d.tmLine, GS_C_TEXT);
+   y = Row(y, "tm", "Urus", d.tmLine, GS_C_TEXT);
    y += 4;
    const int bw = (GS_PANEL_W - 2 * GS_PAD - 8) / 2;
    Button("btn_buy", x + GS_PAD, y, bw, 36, "BUY  " + d.buyLine, GS_C_BUY, clrWhite);
