@@ -103,8 +103,8 @@ Matlamat: EA boleh dipasang di chart, tunjuk panel, butang BUY/SELL manual denga
 |---|---|---|---|
 | 1.1 ✅ | `scripts/compile.sh` | Compile semua `.mq5`, cetak ringkasan error/warning dari log | Compile fail kosong → "0 error, 0 warning" |
 | 1.2 ✅ | `scripts/deploy.sh` | Salin source repo → folder MQL5 | Fail muncul dalam Navigator MT5 |
-| 1.3 📝 | `Sessions.mqh` | GMT↔server, kill zone, range Asia, "hari" | Skrip ujian cetak masa untuk beberapa tarikh (termasuk tarikh DST) |
-| 1.4 📝 | `Risk.mqh` | Kira lot ikut tick value/size/step, bundar ke bawah, had keras 2%, `MaxLot`, skip jika < lot min | Skrip ujian: bandingkan dengan kiraan tangan untuk 5 kes (SL kecil, besar, baki kecil, dll.) |
+| 1.3 ✅ | `Sessions.mqh` | GMT↔server, kill zone, range Asia, "hari" | Skrip ujian cetak masa untuk beberapa tarikh (termasuk tarikh DST) |
+| 1.4 ✅ | `Risk.mqh` | Kira lot ikut tick value/size/step, bundar ke bawah, had keras 2%, `MaxLot`, skip jika < lot min | Skrip ujian: bandingkan dengan kiraan tangan untuk 5 kes (SL kecil, besar, baki kecil, dll.) |
 | 1.5 📝 | `Journal.mqh` | CSV setiap trade: masa, arah, entry, SL, TP, lot, R, hasil, setup, status Gatekeeper, sesi | Buka trade demo → semak baris CSV |
 | 1.6 📝 | `Gatekeeper.mqh` | Maks trade, rugi berturut, had rugi harian, sasaran harian, spread, kill zone. Kunci simpan dalam `GlobalVariable` | Paksa keadaan (ubah input kecil) → pastikan kunci; restart MT5 → kunci kekal |
 | 1.7 📝 | `TradeManager.mqh` | BE di 1R, partial 50% di TP1, trailing ATR. Semua boleh OFF | Strategy Tester visual + demo |
@@ -114,7 +114,7 @@ Matlamat: EA boleh dipasang di chart, tunjuk panel, butang BUY/SELL manual denga
 > 📝 = kod ditulis, belum compile di MetaEditor. Skrip `GS_SelfTest.mq5` uji 1.3 & 1.4.
 
 ### Selesai Fasa 1 bila
-- [ ] Compile 0 error, 0 warning
+- [x] Compile 0 error, 0 warning (laptop, 2026-12-16)
 - [ ] 10+ trade manual di demo: lot tepat, SL sentiasa ada, jurnal lengkap
 - [ ] Gatekeeper terbukti kunci (rugi berturut & rugi harian) dan kekal selepas restart
 - [x] Panduan uji dalam BM ditulis dalam `docs/fasa1-uji.md`
@@ -196,3 +196,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-16 | Fasa 0 teknikal siap: compile CLEAN di laptop (Raye Linux + Wine), lot 0.04 disahkan pada baki $2,000, sejarah M5 & notifikasi phone OK. Tinggal soalan §0.3. |
 | 2026-12-16 | 14/14 soalan dijawab → SPEC dikemas kini. **Fasa 0 SIAP.** Nota: #8 (butang manual tak disekat semasa kunci) dipilih pemilik walaupun melemahkan perlindungan trade emosi; jurnal akan rekod trade yang diambil walaupun ada amaran. |
 | 2026-12-16 | Fasa 1: semua modul + EA v1.00 + `GS_SelfTest` ditulis di `claude/fasa1`. Mod default kekal ALERT_ONLY; butang manual hantar order dengan SL wajib + had keras 2%/MaxLot. |
+| 2026-12-16 | Fasa 1 compile CLEAN di laptop; `GS_SelfTest` 31 PASS, 0 FAIL (lot, DST, offset, kill zone). |
