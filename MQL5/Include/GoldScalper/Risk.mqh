@@ -41,6 +41,16 @@ public:
                                  const double volMin, const double volMax, const double volStep,
                                  const double maxLot, double &riskMoneyOut, string &reason);
 
+   //--- Minimum allowed SL distance = max(kAtr * ATR, kSpread * spread).
+   //    A multiplier <= 0 disables that part. Pure: used by GS_SelfTest.
+   static double     MinSLDistance(const double atr, const double spread,
+                                   const double kAtr, const double kSpread)
+     {
+      const double a = (kAtr > 0.0 && atr > 0.0) ? kAtr * atr : 0.0;
+      const double b = (kSpread > 0.0 && spread > 0.0) ? kSpread * spread : 0.0;
+      return MathMax(a, b);
+     }
+
    bool              CalcLot(const double slDistance, GsLotResult &res) const;
    double            LossMoney(const double lot, const double slDistance) const;
    bool              CheckHardCap(const double lot, const double slDistance, string &reason) const;

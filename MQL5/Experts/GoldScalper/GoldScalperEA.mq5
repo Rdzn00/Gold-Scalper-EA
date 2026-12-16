@@ -65,6 +65,8 @@ input int               InpTrailStepPoints   = 50;     // Trailing: min SL move 
 input group "Manual buttons"
 input ENUM_GS_MANUAL_SL InpManualSLMode      = GS_MANUAL_SL_SWING; // Manual SL mode
 input double            InpManualSL_ATR      = 1.5;    // ATR multiple for manual SL
+input double            InpMinSL_ATR         = 0.5;    // Min SL distance (x ATR), 0 = off
+input double            InpMinSL_Spread      = 3.0;    // Min SL distance (x spread), 0 = off
 input int               InpSwingLen          = 3;      // Swing fractal length (bars each side)
 input int               InpSwingLookback     = 100;    // Bars searched for a swing
 input double            InpRR                = 2.0;    // TP = RR x SL distance
@@ -216,6 +218,16 @@ void OnTimer()
   }
 
 //+------------------------------------------------------------------+
+//| Minimum SL distance now: max(MinSL_ATR x ATR, MinSL_Spread x     |
+//| spread). An SL closer than this is noise: the trade is refused.  |
+//+------------------------------------------------------------------+
+double MinSLDistanceNow(void)
+  {
+   const double spread = SymbolInfoDouble(_Symbol, SYMBOL_ASK) - SymbolInfoDouble(_Symbol, SYMBOL_BID);
+   return CRisk::MinSLDistance(g_levels.ATR(1), spread, InpMinSL_ATR, InpMinSL_Spread);
+  }
+
+//+------------------------------------------------------------------+
 //| Manual SL: nearest swing beyond price, else ATR x ManualSL_ATR.  |
 //+------------------------------------------------------------------+
 bool ManualStop(const bool isBuy, const double entry, double &sl, string &how)
@@ -300,11 +312,18 @@ void RefreshAll()
    GsLotResult lrB, lrS;
    CRisk::ResetResult(lrB);
    CRisk::ResetResult(lrS);
-   const bool okB = ManualStop(true, ask, slB, howB) && g_risk.CalcLot(ask - slB, lrB);
-   const bool okS = ManualStop(false, bid, slS, howS) && g_risk.CalcLot(slS - bid, lrS);
+   const double minSL = MinSLDistanceNow();
+   const bool stB = ManualStop(true, ask, slB, howB);
+   const bool stS = ManualStop(false, bid, slS, howS);
+   const bool nearB = stB && (ask - slB) < minSL;
+   const bool nearS = stS && (slS - bid) < minSL;
+   const bool okB = stB && !nearB && g_risk.CalcLot(ask - slB, lrB);
+   const bool okS = stS && !nearS && g_risk.CalcLot(slS - bid, lrS);
    d.buyLine  = okB ? DoubleToString(lrB.lot, 2) : "-";
    d.sellLine = okS ? DoubleToString(lrS.lot, 2) : "-";
-   d.slInfo   = (okB ? DoubleToString(ask - slB, _Digits) : "-") + " / " + (okS ? DoubleToString(slS - bid, _Digits) : "-");
+   // "!" marks an SL that is too close (below the minimum distance).
+   d.slInfo   = (stB ? DoubleToString(ask - slB, _Digits) + (nearB ? "!" : "") : "-") + " / " +
+                (stS ? DoubleToString(slS - bid, _Digits) + (nearS ? "!" : "") : "-");
 
    d.tradesToday   = st.trades;
    d.maxTrades     = g_gate.MaxTrades();
@@ -415,10 +434,14 @@ void ManualTrade(const bool isBuy, const string source = "MANUAL")
      }
    const double dist = MathAbs(entry - sl);
    const double tp   = isBuy ? entry + InpRR * dist : entry - InpRR * dist;
+   const double minSL = MinSLDistanceNow();
 
    GsLotResult lr;
    CRisk::ResetResult(lr);
-   if(!g_risk.CalcLot(dist, lr))
+   if(dist < minSL)
+      lr.reason = StringFormat("SL %s terlalu dekat (%s < had %s). Tiada struktur jelas; tukar SL mode ke ATR jika yakin.",
+                               how, DoubleToString(dist, _Digits), DoubleToString(minSL, _Digits));
+   if(lr.reason != "" || !g_risk.CalcLot(dist, lr))
      {
       Alert("GoldScalper: " + dir + " dibatalkan - " + lr.reason);
       GsJournalRow skip;
@@ -482,6 +505,9 @@ void ManualTrade(const bool isBuy, const string source = "MANUAL")
    string moved = "";
    if(distNow <= 0.0)
       moved = "harga dah lepas SL";
+   else if(distNow < MinSLDistanceNow())
+      moved = StringFormat("harga bergerak, jarak SL %s kini bawah had minimum %s",
+                           DoubleToString(distNow, _Digits), DoubleToString(MinSLDistanceNow(), _Digits));
    else if(!g_risk.CalcLot(distNow, lrNow) || lrNow.lot < lr.lot - 1e-9)
       moved = StringFormat("harga bergerak (jarak SL %s -> %s), lot %.2f tak lagi muat risiko",
                            DoubleToString(dist, _Digits), DoubleToString(distNow, _Digits), lr.lot);

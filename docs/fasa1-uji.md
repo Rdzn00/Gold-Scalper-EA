@@ -57,6 +57,7 @@ Kalau ada FAIL, paste baris FAIL tu kepada Claude.
 - Panel gelap muncul di kiri atas: TRADE MANAGER → butang BUY/SELL → GATEKEEPER → HARI INI.
 - Tab Experts: tiada error merah. Ada mesej init EA.
 - Panel tunjuk lot pada butang (contoh `BUY 0.03`) dan "Jarak SL beli / jual".
+- Kalau jarak SL ada tanda `!` (contoh `0.51!`), SL swing terlalu dekat — bawah had minimum (yang lebih besar antara 0.5×ATR dan 3×spread). Butang tunjuk `-` dan kalau ditekan, EA batalkan + catat `SKIP` dalam jurnal. Kalau kau yakin dengan setup tu, tukar "Manual SL mode" ke ATR.
 - Gatekeeper: di luar kill zone mesti tunjuk **X Kill zone** dan **JANGAN MASUK**. Itu betul.
   - London KZ = 09:00–12:00 masa server (Disember). New York KZ = 14:30–17:30 masa server.
 

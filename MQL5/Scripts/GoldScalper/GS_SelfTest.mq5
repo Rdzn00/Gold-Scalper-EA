@@ -50,6 +50,12 @@ void OnStart()
    CheckLot("2000, 1%, SL 0 -> invalid",    2000.0, 1.0, 0.00, 0.10, 0.00);
 
    Print("==== GS_SelfTest: Sessions ====");
+   // Minimum SL distance = max(kAtr*ATR, kSpread*spread)
+   Check("MinSL ATR wins (3.5,0.28)",   MathAbs(CRisk::MinSLDistance(3.5, 0.28, 0.5, 3.0) - 1.75) < 1e-9);
+   Check("MinSL spread wins (1.0,0.50)", MathAbs(CRisk::MinSLDistance(1.0, 0.50, 0.5, 3.0) - 1.50) < 1e-9);
+   Check("MinSL ATR off",               MathAbs(CRisk::MinSLDistance(3.5, 0.28, 0.0, 3.0) - 0.84) < 1e-9);
+   Check("MinSL both off",              CRisk::MinSLDistance(3.5, 0.28, 0.0, 0.0) == 0.0);
+
    Check("ParseHHMM 07:30", CSessions::ParseHHMM("07:30") == 450);
    Check("ParseHHMM 00:00", CSessions::ParseHHMM("00:00") == 0);
    Check("ParseHHMM 25:00 invalid", CSessions::ParseHHMM("25:00") == -1);
