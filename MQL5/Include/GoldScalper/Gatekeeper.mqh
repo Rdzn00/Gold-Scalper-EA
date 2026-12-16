@@ -289,8 +289,9 @@ void CGatekeeper::Refresh(void)
    Add("Trade hari ini", m_stats.trades < m_maxTrades ? GS_CHECK_OK : GS_CHECK_FAIL,
        IntegerToString(m_stats.trades) + " / " + IntegerToString(m_maxTrades));
 
-   Add("Rugi berturut", m_stats.consecLosses < m_maxConsecLoss ? GS_CHECK_OK : GS_CHECK_FAIL,
-       IntegerToString(m_stats.consecLosses) + " / " + IntegerToString(m_maxConsecLoss));
+   // 0 = OFF, consistent with UpdateLock().
+   Add("Rugi berturut", (m_maxConsecLoss <= 0 || m_stats.consecLosses < m_maxConsecLoss) ? GS_CHECK_OK : GS_CHECK_FAIL,
+       IntegerToString(m_stats.consecLosses) + " / " + (m_maxConsecLoss > 0 ? IntegerToString(m_maxConsecLoss) : "OFF"));
 
    Add("Had rugi harian", m_stats.lossPct < m_dailyLossPct ? GS_CHECK_OK : GS_CHECK_FAIL,
        DoubleToString(m_stats.lossPct, 1) + " / " + DoubleToString(m_dailyLossPct, 1) + "%");
