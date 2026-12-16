@@ -149,6 +149,25 @@ void OnDeinit(const int reason)
 void OnTick()
   {
    g_tm.OnTick();
+   if(MQLInfoInteger(MQL_TESTER) && MQLInfoInteger(MQL_VISUAL_MODE))
+      PollTesterButtons();
+  }
+
+//+------------------------------------------------------------------+
+//| Visual tester: button clicks are not delivered to OnChartEvent,  |
+//| so poll the button state on each tick (tester only).             |
+//+------------------------------------------------------------------+
+void PollTesterButtons()
+  {
+   const bool buy  = g_panel.BuyPressed();
+   const bool sell = g_panel.SellPressed();
+   if(!buy && !sell)
+      return;
+   g_panel.ResetButtons();
+   if(buy && sell)
+      return;   // ambiguous: ignore both
+   ManualTrade(buy);
+   RefreshAll();
   }
 
 //+------------------------------------------------------------------+
@@ -455,6 +474,8 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
   {
    if(id != CHARTEVENT_OBJECT_CLICK)
       return;
+   if(MQLInfoInteger(MQL_TESTER))
+      return;   // tester uses PollTesterButtons (avoids a double order)
    if(g_panel.IsBuyClick(sparam))
      {
       g_panel.ResetButtons();

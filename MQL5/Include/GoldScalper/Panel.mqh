@@ -64,6 +64,9 @@ public:
    bool              IsBuyClick(const string objName) const  { return objName == Name("btn_buy"); }
    bool              IsSellClick(const string objName) const { return objName == Name("btn_sell"); }
    void              ResetButtons(void);
+   // Strategy Tester: clicks reach the chart but not OnChartEvent, so read the button state.
+   bool              BuyPressed(void) const  { return ObjectGetInteger(m_chart, Name("btn_buy"), OBJPROP_STATE) != 0; }
+   bool              SellPressed(void) const { return ObjectGetInteger(m_chart, Name("btn_sell"), OBJPROP_STATE) != 0; }
   };
 
 //--- Palette (dark, matches docs/mockups).
