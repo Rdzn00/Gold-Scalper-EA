@@ -195,4 +195,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-16 | **Keputusan:** akaun ujian = demo Standard USD baru, baki $2,000 (risiko 1% = $20 → SL $5–8 muat lot 0.02–0.04). |
 | 2026-12-16 | Fasa 0 teknikal siap: compile CLEAN di laptop (Raye Linux + Wine), lot 0.04 disahkan pada baki $2,000, sejarah M5 & notifikasi phone OK. Tinggal soalan §0.3. |
 | 2026-12-16 | 14/14 soalan dijawab → SPEC dikemas kini. **Fasa 0 SIAP.** Nota: #8 (butang manual tak disekat semasa kunci) dipilih pemilik walaupun melemahkan perlindungan trade emosi; jurnal akan rekod trade yang diambil walaupun ada amaran. |
-| 2026-12-16 | Fasa 1: semua modul + EA v0.10 + `GS_SelfTest` ditulis di `claude/fasa1`. Mod default kekal ALERT_ONLY; butang manual hantar order dengan SL wajib + had keras 2%/MaxLot. |
+| 2026-12-16 | Fasa 1: semua modul + EA v1.00 + `GS_SelfTest` ditulis di `claude/fasa1`. Mod default kekal ALERT_ONLY; butang manual hantar order dengan SL wajib + had keras 2%/MaxLot. |

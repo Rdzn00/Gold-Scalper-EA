@@ -11,7 +11,7 @@
 //| 2% in code; every order has a SL; no martingale/grid/averaging.  |
 //+------------------------------------------------------------------+
 #property copyright   "Gold Scalper EA"
-#property version     "0.10"
+#property version     "1.00"
 #property description "Gold Scalper Toolkit - Phase 1 (manual trading with discipline)."
 #property strict
 
