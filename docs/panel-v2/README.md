@@ -1,9 +1,6 @@
-# Panel v3 (lebar) — pasang font & cara uji
+# Panel v4 (kompak + laci order) — pasang font & cara uji
 
-> **Kemas kini:** panel v2 (360 × 880) terlalu kecil untuk skrin laptop. Sekarang EA guna **panel v3**: 760 × 460, dua lajur, teks lebih besar. Mock-up: artboard "EA panel v3" dalam canvas *Gold Scalper Toolkit mockup*. Spesifikasi warna, keadaan dan logik masih ikut [`PANEL_V2.md`](PANEL_V2.md).
-
-Spesifikasi asal: [`PANEL_V2.md`](PANEL_V2.md). Kod: `MQL5/Include/GoldScalper/Panel.mqh` (CCanvas, satu `OBJ_BITMAP_LABEL`).
-Logik Gatekeeper, Risk dan TradeManager tak berubah: panel hanya papar data.
+> **Kemas kini:** EA sekarang guna **panel v4** (dipilih pemilik selepas v2 terlalu kecil dan v3 terlalu besar). Kad utama ±296 × 320 px menunjuk status, 6 semakan, baki/P&L/risiko, meter Trades/Streak/Loss dan sesi seterusnya. **Tab anak panah `›`** di tepi kanan buka laci **NEW ORDER** (risiko 0.5/1/2%, SL/TP, BUY/SELL); `‹` tutup semula. Mock-up: artboard "EA panel v4" dalam canvas *Gold Scalper Toolkit mockup*. Warna, keadaan dan logik masih ikut [`PANEL_V2.md`](PANEL_V2.md).
 
 ## 1. Pasang font dalam Wine
 
@@ -55,12 +52,12 @@ Untuk setiap keadaan:
 
 Semak juga:
 - **Butang risiko `0.5% | 1% | 2%`:** klik setiap satu. Pilihan bertukar warna emas, lot dan nilai Risk ($) berubah serta-merta, dan log tulis "risk per trade set to …". Had keras 2% kekal. Pilihan ni hilang bila EA di-restart (balik ke input "Risk per trade %").
-- **Saiz panel:** 760 × 460 px × skala DPI × input "Panel zoom" (default 1.0). Panel ni muat dalam chart laptop pada saiz penuh. Kalau chart lebih pendek, panel mengecil sampai paling kecil 75% (input "Shrink panel to fit a short chart").
+- **Saiz panel:** ±320 × 320 px tertutup, ±600 × 320 px bila laci order dibuka (× skala DPI × input "Panel zoom"). Input "Order panel open at start" buka laci masa EA mula.
 - **Penjuru kanan:** set "Panel corner" = Right. Butang masih kena tepat bila diklik.
 
 ## 3. Beza dengan spesifikasi (sebab)
 - **Klik dibaca daripada `CHARTEVENT_OBJECT_CLICK` panel itu sendiri, bukan `CHARTEVENT_CLICK`.** MT5 boleh hantar kedua-dua event untuk satu klik atas objek. Kalau baca kedua-duanya, satu klik boleh hantar dua order, jadi hanya satu event dibaca. Koordinat dan hit-test sama macam spesifikasi.
-- **Saiz 760 × 460, bukan 360 × 880:** pemilik pilih design v3 (lebar) sebab v2 terlalu kecil di laptop.
+- **Panel v4, bukan 360 × 880:** pemilik pilih design kompak dengan laci order selepas cuba v2 dan v3.
 - **"USD news" dan footer "News" tunjuk `Phase 2`:** penapis berita belum ada (Fasa 2). Paparan ni sengaja tak berwarna merah supaya tak disalah anggap sebagai halangan.
 - **Masa header ialah masa server** (spesifikasi tulis "server HH:MM"). Masa-masa lain dipapar dalam MYT (input "Panel times shown in this GMT offset" = 8).
 - **LOCKED: klik BUY/SELL diabaikan.** Ni lebih ketat daripada keputusan Fasa 0 #8 (dulu butang cuma beri amaran masa terkunci). Perubahan ni ikut PANEL_V2 §5.

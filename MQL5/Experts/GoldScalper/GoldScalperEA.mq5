@@ -78,6 +78,7 @@ input ENUM_GS_PANEL_CORNER InpPanelCorner    = GS_CORNER_LEFT; // Panel corner (
 input int               InpPanelOffset       = 10;     // Panel offset from the corner (px)
 input double            InpPanelZoom         = 1.0;    // Panel zoom (1.0 = mock-up size x DPI scale)
 input bool              InpPanelFit          = true;   // Shrink panel to fit a short chart (not below 75%)
+input bool              InpPanelOrderOpen    = false;  // Order panel open at start (else open it with the arrow tab)
 input int               InpDisplayGMTOffset  = 8;      // Panel times shown in this GMT offset (8 = MYT)
 input ENUM_GS_FORCE_STATE InpDebugForceState = GS_FORCE_NONE; // Debug: force panel state (display only)
 input bool              InpNotifyLock        = true;   // Alert + phone notification when Gatekeeper locks
@@ -138,7 +139,7 @@ int OnInit()
    g_tm.Init(_Symbol, InpMagic, GetPointer(g_trade), GetPointer(g_levels),
              InpUseBE, InpBE_AtR, InpUsePartial, InpPartialPct, InpTP1_R, InpUseTrail, InpTrailATR,
              InpTrailStepPoints);
-   g_panel.Init(0, InpPanelCorner, InpPanelOffset, InpPanelZoom, InpPanelFit);
+   g_panel.Init(0, InpPanelCorner, InpPanelOffset, InpPanelZoom, InpPanelFit, InpPanelOrderOpen);
    Print("GoldScalper panel fonts (ui / numbers / headings): ", g_panel.FontsInfo());
    if(InpDebugForceState != GS_FORCE_NONE)
       Print("GoldScalper: DebugForceState = ", EnumToString(InpDebugForceState), " (display only, not for trading)");
@@ -292,6 +293,14 @@ string PanelMoney(const double v)
    return ccy == "USD" ? sign + "$" + m : sign + m + " " + ccy;
   }
 
+// Whole money units for the compact card: 2030.54 -> "$2,031".
+string PanelMoneyShort(const double v)
+  {
+   const string full = PanelMoney(MathRound(v));
+   const int dot = StringFind(full, ".");
+   return dot >= 0 ? StringSubstr(full, 0, dot) + StringSubstr(full, dot + 3) : full;
+  }
+
 // Server time -> owner's display time (InpDisplayGMTOffset, MYT = +8).
 datetime PanelDisplayTime(const datetime server)
   {
@@ -412,8 +421,8 @@ void RefreshAll(const bool force = false)
    d.mode = GsModeName(InpMode);
    StringReplace(d.mode, "_", " ");
    d.debug      = InpDebugForceState != GS_FORCE_NONE;
-   d.symLine    = _Symbol + dot + StringSubstr(EnumToString(_Period), 7) + dot + "server " + PanelHHMM(now);
-   d.balance    = PanelMoney(balance);
+   d.symLine    = _Symbol + dot + StringSubstr(EnumToString(_Period), 7) + dot + PanelHHMM(now);
+   d.balance    = PanelMoneyShort(balance);
    d.pl         = (st.closedPL >= 0.0 ? "+" : "") + PanelMoney(st.closedPL);
    d.plNegative = st.closedPL < 0.0;
    d.risk       = PanelMoney(balance * g_risk.EffectiveRiskPct() / 100.0);
@@ -428,18 +437,18 @@ void RefreshAll(const bool force = false)
    const double lossMoney = st.closedPL < 0.0 ? -st.closedPL : 0.0;
 
    d.cell[0].label = "Kill zone";
-   d.cell[0].value = !InpOnlyKillZone ? "Off" : (kz.active ? kz.name + " active" : "Outside");
+   d.cell[0].value = !InpOnlyKillZone ? "Off" : (kz.active ? kz.name : "Outside");
    d.cell[1].label = "Spread";
-   d.cell[1].value = IntegerToString(spread) + " / " + IntegerToString(InpMaxSpreadPoints) + " pt";
-   d.cell[2].label = "USD news";
+   d.cell[1].value = IntegerToString(spread) + "/" + IntegerToString(InpMaxSpreadPoints);
+   d.cell[2].label = "News";
    d.cell[2].value = "Phase 2";
    d.cell[3].label = "Trades";
-   d.cell[3].value = IntegerToString(st.trades) + " / " + IntegerToString(g_gate.MaxTrades());
-   d.cell[4].label = "Loss streak";
-   d.cell[4].value = IntegerToString(st.consecLosses) + " / " +
+   d.cell[3].value = IntegerToString(st.trades) + "/" + IntegerToString(g_gate.MaxTrades());
+   d.cell[4].label = "Streak";
+   d.cell[4].value = IntegerToString(st.consecLosses) + "/" +
                      (g_gate.MaxConsecLoss() > 0 ? IntegerToString(g_gate.MaxConsecLoss()) : "Off");
-   d.cell[5].label = "Daily loss";
-   d.cell[5].value = DoubleToString(st.lossPct, 1) + " / " + DoubleToString(g_gate.DailyLossPct(), 1) + "%";
+   d.cell[5].label = "Day loss";
+   d.cell[5].value = DoubleToString(st.lossPct, 1) + "%";
    for(int i = 0; i < 6; i++)
      {
       GsCheck c;
@@ -463,13 +472,13 @@ void RefreshAll(const bool force = false)
      {
       string why = "Locked for today";
       if(g_gate.MaxConsecLoss() > 0 && st.consecLosses >= g_gate.MaxConsecLoss())
-         why = "Loss streak limit hit";
+         why = "Loss streak limit";
       else if(g_gate.DailyLossPct() > 0.0 && st.lossPct >= g_gate.DailyLossPct())
-         why = "Daily loss limit hit";
+         why = "Daily loss limit";
       else if(g_gate.DailyTarget() > 0.0 && st.closedPL >= g_gate.DailyTarget())
          why = "Daily target reached";
       else if(InpDebugForceState == GS_FORCE_LOCKED)
-         why = "Loss streak limit hit";
+         why = "Loss streak limit";
       const datetime until = locked ? g_gate.LockUntil() : (datetime)(g_sessions.DayStart(now) + 86400);
       reason = why + dot + "resumes " + PanelHHMM(PanelDisplayTime(until));
       if(InpDebugForceState == GS_FORCE_LOCKED)
@@ -492,9 +501,9 @@ void RefreshAll(const bool force = false)
       else if(d.cell[2].state == GS_CHECK_FAIL)
          reason = "USD news blackout";
       else if(d.cell[1].state == GS_CHECK_FAIL)
-         reason = "Spread too wide" + dot + d.cell[1].value;
+         reason = "Spread too wide" + dot + d.cell[1].value + " pt";
       else if(d.cell[3].state == GS_CHECK_FAIL)
-         reason = "Trade limit reached" + dot + d.cell[3].value;
+         reason = "Trade limit reached" + dot + d.cell[3].value + " today";
       else
          reason = "Conditions not met";
      }
@@ -550,31 +559,34 @@ void RefreshAll(const bool force = false)
          d.sellSub = sub;
         }
      }
-   d.note = "";
+   d.note = InpConfirmManual ? "Confirm dialog before each order" : "";
+   d.noteWarn = false;
    if(state == GS_PS_STANDBY)
+     {
       d.note = "Manual entry not advised" + dot + "alert only";
+      d.noteWarn = true;
+     }
    else if(state == GS_PS_LOCKED)
+     {
       d.note = "Trading locked for this session";
-   d.chipK[0] = "BE";
-   d.chipV[0] = InpUseBE ? DoubleToString(InpBE_AtR, 1) + "R" : "off";
-   d.chipK[1] = "Partial";
-   d.chipV[1] = InpUsePartial ? "@" + DoubleToString(InpTP1_R, 1) + "R" : "off";
-   d.chipK[2] = "Trail";
-   d.chipV[2] = InpUseTrail ? DoubleToString(InpTrailATR, 1) + " ATR" : "off";
+      d.noteWarn = true;
+     }
+   string manage = "";
+   if(InpUseBE)
+      manage += "BE " + DoubleToString(InpBE_AtR, 1) + "R";
+   if(InpUsePartial)
+      manage += (manage == "" ? "" : dot) + "Partial " + DoubleToString(InpTP1_R, 1) + "R";
+   if(InpUseTrail)
+      manage += (manage == "" ? "" : dot) + "Trail";
+   d.manageLine = manage == "" ? "Off" : manage;
 
    //--- SESSION card (trading day = server day)
-   MqlDateTime t;
-   TimeToStruct(now, t);
-   static string days[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-   d.dayShort  = days[t.day_of_week];
    d.trades    = st.trades;
    d.maxTrades = g_gate.MaxTrades();
    d.streak    = st.consecLosses;
    d.maxStreak = g_gate.MaxConsecLoss();
-   d.lossText  = PanelMoney(lossMoney) + " / " + PanelMoney(lossLimit);
+   d.lossText  = PanelMoneyShort(lossMoney) + "/" + DoubleToString(MathRound(lossLimit), 0);
    d.lossFrac  = lossLimit > 0.0 ? lossMoney / lossLimit : 0.0;
-   d.targetText = "Daily target: " + (g_gate.DailyTarget() > 0.0 ?
-                  PanelMoney(st.closedPL) + " / " + PanelMoney(g_gate.DailyTarget()) : "Off");
 
    //--- Footer: kill zone (left), news (right; NewsFilter arrives in Phase 2)
    if(state == GS_PS_LOCKED)
@@ -818,6 +830,10 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
             return;
            }
          ManualTrade(a == GS_PA_BUY);
+         RefreshAll(true);
+         break;
+      case GS_PA_TOGGLE:
+         g_panel.Toggle();
          RefreshAll(true);
          break;
       case GS_PA_RISK_05:
