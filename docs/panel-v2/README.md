@@ -53,12 +53,12 @@ Untuk setiap keadaan:
 
 Semak juga:
 - **Butang risiko `0.5% | 1% | 2%`:** klik setiap satu. Pilihan bertukar warna emas, lot dan nilai Risk ($) berubah serta-merta, dan log tulis "risk per trade set to …". Had keras 2% kekal. Pilihan ni hilang bila EA di-restart (balik ke input "Risk per trade %").
-- **Chart pendek:** panel automatik mengecil (paling kecil 60%) supaya muat. Kalau panel masih terlalu besar atau terlalu kecil, laras input "Panel zoom".
+- **Saiz panel:** ikut mock-up (CSS px) × skala DPI × input "Panel zoom" (default 1.0). Kalau chart lebih pendek daripada panel (760 px), panel mengecil sampai paling kecil 75% (input "Shrink panel to fit a short chart"). Nak saiz penuh 100%: set input tu `false` dan sembunyikan Toolbox (Ctrl+T) atau guna skrin penuh (F11) supaya chart lebih tinggi.
 - **Penjuru kanan:** set "Panel corner" = Right. Butang masih kena tepat bila diklik.
 
 ## 3. Beza dengan spesifikasi (sebab)
 - **Klik dibaca daripada `CHARTEVENT_OBJECT_CLICK` panel itu sendiri, bukan `CHARTEVENT_CLICK`.** MT5 boleh hantar kedua-dua event untuk satu klik atas objek. Kalau baca kedua-duanya, satu klik boleh hantar dua order, jadi hanya satu event dibaca. Koordinat dan hit-test sama macam spesifikasi.
-- **Input tambahan "Panel zoom" + auto-kecil:** panel 880 px lebih tinggi daripada chart kebanyakan laptop.
+- **Tinggi 760 px, bukan 880:** dalam mock-up, ±120 px bawah panel kosong. Footer kekal di bawah. Input "Panel zoom" dan "Shrink panel to fit" ditambah sebab chart laptop lebih pendek.
 - **"USD news" dan footer "News" tunjuk `Phase 2`:** penapis berita belum ada (Fasa 2). Paparan ni sengaja tak berwarna merah supaya tak disalah anggap sebagai halangan.
 - **Masa header ialah masa server** (spesifikasi tulis "server HH:MM"). Masa-masa lain dipapar dalam MYT (input "Panel times shown in this GMT offset" = 8).
 - **LOCKED: klik BUY/SELL diabaikan.** Ni lebih ketat daripada keputusan Fasa 0 #8 (dulu butang cuma beri amaran masa terkunci). Perubahan ni ikut PANEL_V2 §5.
