@@ -388,7 +388,11 @@ void ManualTrade(const bool isBuy)
    if(!gkOk)
       msg = "AMARAN GATEKEEPER - JANGAN MASUK\n" + failed + "\n\n" + msg + "\n\nTeruskan juga?";
 
-   if(!gkOk || InpConfirmManual)
+   // MessageBox does not run in the Strategy Tester: there the click itself is the
+   // confirmation and the details go to the log (hard caps still apply in SendMarket).
+   if(MQLInfoInteger(MQL_TESTER))
+      Print("GoldScalper [tester] ", msg);
+   else if(!gkOk || InpConfirmManual)
      {
       const int answer = MessageBox(msg, "Gold Scalper", MB_YESNO | (gkOk ? MB_ICONQUESTION : MB_ICONWARNING));
       if(answer != IDYES)
