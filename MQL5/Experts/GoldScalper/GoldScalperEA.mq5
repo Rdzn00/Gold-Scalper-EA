@@ -76,7 +76,9 @@ input group "Panel & alerts"
 input bool              InpShowPanel         = true;   // Show panel
 input ENUM_GS_PANEL_CORNER InpPanelCorner    = GS_CORNER_LEFT; // Panel corner (top)
 input int               InpPanelOffset       = 10;     // Panel offset from the corner (px)
-input double            InpPanelZoom         = 1.0;    // Panel zoom (x DPI scale; shrinks to fit short charts)
+input double            InpPanelZoom         = 1.0;    // Panel zoom (1.0 = mock-up size x DPI scale)
+input bool              InpPanelFit          = true;   // Shrink panel to fit a short chart (not below 75%)
+input bool              InpPanelOrderOpen    = false;  // Order panel open at start (else open it with the arrow tab)
 input int               InpDisplayGMTOffset  = 8;      // Panel times shown in this GMT offset (8 = MYT)
 input ENUM_GS_FORCE_STATE InpDebugForceState = GS_FORCE_NONE; // Debug: force panel state (display only)
 input bool              InpNotifyLock        = true;   // Alert + phone notification when Gatekeeper locks
@@ -137,7 +139,7 @@ int OnInit()
    g_tm.Init(_Symbol, InpMagic, GetPointer(g_trade), GetPointer(g_levels),
              InpUseBE, InpBE_AtR, InpUsePartial, InpPartialPct, InpTP1_R, InpUseTrail, InpTrailATR,
              InpTrailStepPoints);
-   g_panel.Init(0, InpPanelCorner, InpPanelOffset, InpPanelZoom);
+   g_panel.Init(0, InpPanelCorner, InpPanelOffset, InpPanelZoom, InpPanelFit, InpPanelOrderOpen);
    Print("GoldScalper panel fonts (ui / numbers / headings): ", g_panel.FontsInfo());
    if(InpDebugForceState != GS_FORCE_NONE)
       Print("GoldScalper: DebugForceState = ", EnumToString(InpDebugForceState), " (display only, not for trading)");
@@ -291,6 +293,14 @@ string PanelMoney(const double v)
    return ccy == "USD" ? sign + "$" + m : sign + m + " " + ccy;
   }
 
+// Whole money units for the compact card: 2030.54 -> "$2,031".
+string PanelMoneyShort(const double v)
+  {
+   const string full = PanelMoney(MathRound(v));
+   const int dot = StringFind(full, ".");
+   return dot >= 0 ? StringSubstr(full, 0, dot) + StringSubstr(full, dot + 3) : full;
+  }
+
 // Server time -> owner's display time (InpDisplayGMTOffset, MYT = +8).
 datetime PanelDisplayTime(const datetime server)
   {
@@ -300,29 +310,40 @@ datetime PanelDisplayTime(const datetime server)
 string PanelHHMM(const datetime t) { return TimeToString(t, TIME_MINUTES); }
 
 //+------------------------------------------------------------------+
-//| Kill zone line for the footer / reason: active one, else next.   |
+//| Kill zone at server time `server`: the active one (and when it   |
+//| closes) or the next one (and when it opens), in display time.    |
 //+------------------------------------------------------------------+
-string PanelKillZoneText(const datetime server, bool &active, string &nextName, datetime &nextDisplay)
+struct PanelKz
   {
-   active = false;
-   nextName = "";
-   nextDisplay = 0;
+   bool              active;
+   string            name;      // "London" / "NY" / ""
+   datetime          at;        // display time: close if active, else open (0 = none)
+   int               minutes;   // minutes from `server` until `at` (open only)
+  };
+
+void PanelKillZone(const datetime server, PanelKz &kz)
+  {
+   kz.active  = false;
+   kz.name    = "";
+   kz.at      = 0;
+   kz.minutes = 0;
    const datetime gmt  = g_sessions.ToGMT(server);
    const long     g    = (long)gmt;
    const datetime day0 = (datetime)(g - g % 86400);
    const datetime off  = (datetime)(InpDisplayGMTOffset * 3600);
 
-   string kz;
-   if(g_sessions.InKillZone(server, kz))
+   string name;
+   if(g_sessions.InKillZone(server, name))
      {
-      active = true;
       const bool london = g_sessions.InLondonKZ(server);
       datetime e = day0 + (datetime)((london ? g_sessions.LondonEndMin() : g_sessions.NYEndMin()) * 60);
       if(e <= gmt)
          e += 86400;
-      return (london ? "London" : "NY") + " active" + PanelDot() + "ends " + PanelHHMM(e + off);
+      kz.active = true;
+      kz.name   = london ? "London" : "NY";
+      kz.at     = e + off;
+      return;
      }
-
    datetime best = 0;
    for(int d = 0; d < 5 && best == 0; d++)
      {
@@ -336,27 +357,31 @@ string PanelKillZoneText(const datetime server, bool &active, string &nextName, 
       if(lon > gmt && (best == 0 || lon < best))
         {
          best = lon;
-         nextName = "London";
+         kz.name = "London";
         }
       if(ny > gmt && (best == 0 || ny < best))
         {
          best = ny;
-         nextName = "NY";
+         kz.name = "NY";
         }
      }
    if(best == 0)
-      return "-";
-   nextDisplay = best + off;
-   string when = PanelHHMM(nextDisplay);
-   MqlDateTime a, b;
-   TimeToStruct(gmt + off, a);
-   TimeToStruct(nextDisplay, b);
-   if(a.day != b.day)
-     {
-      static string wd[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-      when = wd[b.day_of_week] + " " + when;
-     }
-   return "Next " + nextName + " " + when;
+      return;
+   kz.at      = best + off;
+   kz.minutes = (int)((long)(best - gmt) / 60);
+  }
+
+// "41 min", "3h 10m", or "Mon 15:00" when more than 12 hours away.
+string PanelWhen(const PanelKz &kz)
+  {
+   if(kz.minutes < 60)
+      return "in " + IntegerToString(kz.minutes) + " min";
+   if(kz.minutes < 12 * 60)
+      return "in " + IntegerToString(kz.minutes / 60) + "h " + IntegerToString(kz.minutes % 60) + "m";
+   static string wd[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+   MqlDateTime t;
+   TimeToStruct(kz.at, t);
+   return wd[t.day_of_week] + " " + PanelHHMM(kz.at);
   }
 
 //+------------------------------------------------------------------+
@@ -396,8 +421,8 @@ void RefreshAll(const bool force = false)
    d.mode = GsModeName(InpMode);
    StringReplace(d.mode, "_", " ");
    d.debug      = InpDebugForceState != GS_FORCE_NONE;
-   d.symLine    = _Symbol + dot + StringSubstr(EnumToString(_Period), 7) + dot + "server " + PanelHHMM(now);
-   d.balance    = PanelMoney(balance);
+   d.symLine    = _Symbol + dot + StringSubstr(EnumToString(_Period), 7) + dot + PanelHHMM(now);
+   d.balance    = PanelMoneyShort(balance);
    d.pl         = (st.closedPL >= 0.0 ? "+" : "") + PanelMoney(st.closedPL);
    d.plNegative = st.closedPL < 0.0;
    d.risk       = PanelMoney(balance * g_risk.EffectiveRiskPct() / 100.0);
@@ -405,32 +430,32 @@ void RefreshAll(const bool force = false)
    //--- Gatekeeper grid. States come from the Gatekeeper's own checks,
    //    which Refresh() always adds in this order: kill zone, spread,
    //    news, trades, consecutive losses, daily loss.
-   bool kzActive = false;
-   string kzNext = "";
-   datetime kzNextAt = 0;
-   const string kzText = PanelKillZoneText(now, kzActive, kzNext, kzNextAt);
+   PanelKz kz;
+   PanelKillZone(now, kz);
    const long   spread = SymbolInfoInteger(_Symbol, SYMBOL_SPREAD);
    const double lossLimit = st.dayStartBalance * g_gate.DailyLossPct() / 100.0;
    const double lossMoney = st.closedPL < 0.0 ? -st.closedPL : 0.0;
 
    d.cell[0].label = "Kill zone";
-   d.cell[0].value = !InpOnlyKillZone ? "Off" : (kzActive ? (g_sessions.InLondonKZ(now) ? "London active" : "NY active") : "Outside");
+   d.cell[0].value = !InpOnlyKillZone ? "Off" : (kz.active ? kz.name : "Outside");
    d.cell[1].label = "Spread";
-   d.cell[1].value = IntegerToString(spread) + " / " + IntegerToString(InpMaxSpreadPoints) + " pt";
-   d.cell[2].label = "USD news";
+   d.cell[1].value = IntegerToString(spread) + "/" + IntegerToString(InpMaxSpreadPoints);
+   d.cell[2].label = "News";
    d.cell[2].value = "Phase 2";
    d.cell[3].label = "Trades";
-   d.cell[3].value = IntegerToString(st.trades) + " / " + IntegerToString(g_gate.MaxTrades());
-   d.cell[4].label = "Loss streak";
-   d.cell[4].value = IntegerToString(st.consecLosses) + " / " +
+   d.cell[3].value = IntegerToString(st.trades) + "/" + IntegerToString(g_gate.MaxTrades());
+   d.cell[4].label = "Streak";
+   d.cell[4].value = IntegerToString(st.consecLosses) + "/" +
                      (g_gate.MaxConsecLoss() > 0 ? IntegerToString(g_gate.MaxConsecLoss()) : "Off");
-   d.cell[5].label = "Daily loss";
-   d.cell[5].value = PanelMoney(lossMoney) + " / " + PanelMoney(lossLimit);
+   d.cell[5].label = "Day loss";
+   d.cell[5].value = DoubleToString(st.lossPct, 1) + "%";
    for(int i = 0; i < 6; i++)
      {
       GsCheck c;
       d.cell[i].state = g_gate.GetCheck(i, c) ? c.state : GS_CHECK_WARN;
+      d.cell[i].highlight = false;
      }
+   d.cell[0].highlight = InpOnlyKillZone && kz.active;
 
    //--- State + reason (priority: Locked > Kill zone > USD news > Spread > Trades)
    const bool locked = g_gate.IsLocked();
@@ -447,14 +472,14 @@ void RefreshAll(const bool force = false)
      {
       string why = "Locked for today";
       if(g_gate.MaxConsecLoss() > 0 && st.consecLosses >= g_gate.MaxConsecLoss())
-         why = "Loss streak limit hit";
+         why = "Loss streak limit";
       else if(g_gate.DailyLossPct() > 0.0 && st.lossPct >= g_gate.DailyLossPct())
-         why = "Daily loss limit hit";
+         why = "Daily loss limit";
       else if(g_gate.DailyTarget() > 0.0 && st.closedPL >= g_gate.DailyTarget())
          why = "Daily target reached";
       else if(InpDebugForceState == GS_FORCE_LOCKED)
-         why = "Loss streak limit hit";
-      const datetime until = locked ? g_gate.LockUntil() : g_sessions.DayStart(now) + 86400;
+         why = "Loss streak limit";
+      const datetime until = locked ? g_gate.LockUntil() : (datetime)(g_sessions.DayStart(now) + 86400);
       reason = why + dot + "resumes " + PanelHHMM(PanelDisplayTime(until));
       if(InpDebugForceState == GS_FORCE_LOCKED)
          d.cell[4].state = GS_CHECK_FAIL;
@@ -472,13 +497,13 @@ void RefreshAll(const bool force = false)
       if(InpDebugForceState == GS_FORCE_STANDBY)
          d.cell[0].state = GS_CHECK_FAIL;
       if(d.cell[0].state == GS_CHECK_FAIL)
-         reason = "Outside kill zone" + (kzNext != "" ? dot + kzNext + " opens " + PanelHHMM(kzNextAt) : "");
+         reason = "Outside kill zone" + (kz.name != "" && !kz.active ? dot + kz.name + " opens " + PanelHHMM(kz.at) : "");
       else if(d.cell[2].state == GS_CHECK_FAIL)
          reason = "USD news blackout";
       else if(d.cell[1].state == GS_CHECK_FAIL)
-         reason = "Spread too wide" + dot + d.cell[1].value;
+         reason = "Spread too wide" + dot + d.cell[1].value + " pt";
       else if(d.cell[3].state == GS_CHECK_FAIL)
-         reason = "Trade limit reached" + dot + d.cell[3].value;
+         reason = "Trade limit reached" + dot + d.cell[3].value + " today";
       else
          reason = "Conditions not met";
      }
@@ -534,42 +559,55 @@ void RefreshAll(const bool force = false)
          d.sellSub = sub;
         }
      }
-   d.note = "";
+   d.note = InpConfirmManual ? "Confirm dialog before each order" : "";
+   d.noteWarn = false;
    if(state == GS_PS_STANDBY)
+     {
       d.note = "Manual entry not advised" + dot + "alert only";
+      d.noteWarn = true;
+     }
    else if(state == GS_PS_LOCKED)
+     {
       d.note = "Trading locked for this session";
-   d.chip[0] = InpUseBE ? "BE " + DoubleToString(InpBE_AtR, 1) + "R" : "BE off";
-   d.chip[1] = InpUsePartial ? "Partial @" + DoubleToString(InpTP1_R, 1) + "R" : "Partial off";
-   d.chip[2] = InpUseTrail ? "Trail " + DoubleToString(InpTrailATR, 1) + " ATR" : "Trail off";
+      d.noteWarn = true;
+     }
+   string manage = "";
+   if(InpUseBE)
+      manage += "BE " + DoubleToString(InpBE_AtR, 1) + "R";
+   if(InpUsePartial)
+      manage += (manage == "" ? "" : dot) + "Partial " + DoubleToString(InpTP1_R, 1) + "R";
+   if(InpUseTrail)
+      manage += (manage == "" ? "" : dot) + "Trail";
+   d.manageLine = manage == "" ? "Off" : manage;
 
    //--- SESSION card (trading day = server day)
-   MqlDateTime t;
-   TimeToStruct(now, t);
-   static string days[7] = {"SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"};
-   d.dayName   = days[t.day_of_week];
    d.trades    = st.trades;
    d.maxTrades = g_gate.MaxTrades();
    d.streak    = st.consecLosses;
    d.maxStreak = g_gate.MaxConsecLoss();
-   d.lossText  = PanelMoney(lossMoney) + " / " + PanelMoney(lossLimit);
+   d.lossText  = PanelMoneyShort(lossMoney) + "/" + DoubleToString(MathRound(lossLimit), 0);
    d.lossFrac  = lossLimit > 0.0 ? lossMoney / lossLimit : 0.0;
-   if(g_gate.DailyTarget() > 0.0)
+
+   //--- Footer: kill zone (left), news (right; NewsFilter arrives in Phase 2)
+   if(state == GS_PS_LOCKED)
      {
-      d.targetText = PanelMoney(st.closedPL) + " / " + PanelMoney(g_gate.DailyTarget());
-      d.targetFrac = MathMax(0.0, st.closedPL) / g_gate.DailyTarget();
+      PanelKz nk;
+      const datetime resumeAt = locked ? g_gate.LockUntil() : (datetime)(g_sessions.DayStart(now) + 86400);
+      PanelKillZone(resumeAt, nk);
+      d.footLeft  = nk.name == "" ? "Next session -" : "Next session " + PanelHHMM(nk.at);
+      d.footRight = "Review journal first";
      }
    else
      {
-      d.targetText = "Off";
-      d.targetFrac = -1.0;
+      if(kz.name == "")
+         d.footLeft = "No session ahead";
+      else if(kz.active)
+         d.footLeft = kz.name + " session" + dot + "closes " + PanelHHMM(kz.at);
+      else
+         d.footLeft = kz.name + " session " + PanelWhen(kz);
+      d.footRight = "News: Phase 2";
      }
-
-   //--- Footer
-   d.footLeftLabel  = "Kill zone";
-   d.footLeft       = kzText;
-   d.footRightLabel = "News";
-   d.footRight      = "Phase 2";
+   d.footRightWarn = false;
 
    g_panel.Update(d, force);
   }
@@ -792,6 +830,10 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
             return;
            }
          ManualTrade(a == GS_PA_BUY);
+         RefreshAll(true);
+         break;
+      case GS_PA_TOGGLE:
+         g_panel.Toggle();
          RefreshAll(true);
          break;
       case GS_PA_RISK_05:
