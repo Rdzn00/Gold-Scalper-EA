@@ -27,6 +27,8 @@
 #include <GoldScalper/Gatekeeper.mqh>
 #include <GoldScalper/TradeManager.mqh>
 #include <GoldScalper/Panel.mqh>
+#include <GoldScalper/SetupSweep.mqh>
+#include <GoldScalper/SetupDraw.mqh>
 
 //--- Inputs -----------------------------------------------------------
 input group "Mode"
@@ -70,6 +72,27 @@ input bool              InpUseTrail          = true;   // ATR trailing after TP1
 input double            InpTrailATR          = 1.5;    // Trailing distance (x ATR)
 input int               InpTrailStepPoints   = 50;     // Trailing: min SL move per modify (points)
 
+input group "Setup A: Sweep & Reclaim (alerts only - no orders until it passes the backtest)"
+input bool              InpSweepOn           = true;   // Detect, draw and alert Setup A
+input bool              InpSweepNotify       = true;   // Phone notification + alert (only when the Gatekeeper is OK)
+input bool              InpSweepAsia         = true;   // Levels: Asia high / low
+input bool              InpSweepPDHL         = true;   // Levels: PDH / PDL
+input bool              InpSweepKZOnly       = true;   // Only inside kill zones (false = all sessions, for comparison)
+input double            InpSweepMinATR       = 0.3;    // Sweep: min depth beyond the level (x ATR)
+input int               InpReclaimBars       = 3;      // Reclaim: close back within N bars (sweep bar counts)
+input int               InpConfirmBars       = 6;      // Confirm: displacement + BOS within N bars after reclaim
+input double            InpDispBodyATR       = 1.0;    // Displacement: min body (x ATR)
+input ENUM_GS_SWEEP_ENTRY InpSweepEntry      = GS_ENTRY_LIMIT_FVG; // Entry type
+input double            InpFvgMinATR         = 0.1;    // FVG: min size (x ATR)
+input double            InpFvgEntryLevel     = 0.5;    // FVG entry level (0 = near edge, 0.5 = middle)
+input int               InpEntryExpiryBars   = 6;      // Limit valid for N bars (and only inside the kill zone)
+input double            InpSLBufferATR       = 0.2;    // SL buffer beyond the sweep extreme (x ATR)
+input double            InpMaxSLPrice        = 8.0;    // Max SL distance in price ($), else skip
+input ENUM_GS_TP_MODE   InpTPMode            = GS_TP_FIXED_RR; // Take profit mode
+input double            InpSweepRR           = 2.0;    // TP for fixed RR
+input double            InpMinRR             = 1.5;    // Min RR for opposite-liquidity TP
+input bool              InpTrendFilter       = false;  // Only with the H1 EMA50 trend (test ON vs OFF)
+
 input group "Manual buttons"
 input ENUM_GS_MANUAL_SL InpManualSLMode      = GS_MANUAL_SL_SWING; // Manual SL mode
 input double            InpManualSL_ATR      = 1.5;    // ATR multiple for manual SL
@@ -105,6 +128,7 @@ CNewsFilter   g_news;
 CGatekeeper   g_gate;
 CTradeManager g_tm;
 CPanel        g_panel;
+CSetupSweep   g_sweep;
 
 //+------------------------------------------------------------------+
 int OnInit()
@@ -160,6 +184,35 @@ int OnInit()
    if(InpDebugForceState != GS_FORCE_NONE)
       Print("GoldScalper: DebugForceState = ", EnumToString(InpDebugForceState), " (display only, not for trading)");
 
+   if(InpSweepOn)
+     {
+      GsSweepParams sp;
+      sp.useAsia         = InpSweepAsia;
+      sp.usePDHL         = InpSweepPDHL;
+      sp.killZoneOnly    = InpSweepKZOnly;
+      sp.sweepMinATR     = InpSweepMinATR;
+      sp.reclaimBars     = InpReclaimBars;
+      sp.confirmBars     = InpConfirmBars;
+      sp.dispBodyATR     = InpDispBodyATR;
+      sp.swingLen        = InpSwingLen;
+      sp.entryMode       = InpSweepEntry;
+      sp.fvgMinATR       = InpFvgMinATR;
+      sp.fvgEntryLevel   = InpFvgEntryLevel;
+      sp.entryExpiryBars = InpEntryExpiryBars;
+      sp.slBufferATR     = InpSLBufferATR;
+      sp.maxSLPrice      = InpMaxSLPrice;
+      sp.tpMode          = InpTPMode;
+      sp.rr              = InpSweepRR;
+      sp.minRR           = InpMinRR;
+      sp.trendFilter     = InpTrendFilter;
+      if(!g_sweep.Init(_Symbol, GetPointer(g_sessions), sp))
+        {
+         Alert("GoldScalper: cannot start Setup A (indicator handles)");
+         return INIT_FAILED;
+        }
+      SweepWarmup();
+     }
+
    // Drop per-position flags not touched for 30 days.
    GlobalVariablesDeleteAll(GsGvPrefix(), TimeCurrent() - 30 * 86400);
 
@@ -177,14 +230,103 @@ void OnDeinit(const int reason)
    EventKillTimer();
    g_panel.Destroy();
    g_levels.Deinit();
+   g_sweep.Deinit();
+   GssDeleteAll();
   }
 
 //+------------------------------------------------------------------+
 void OnTick()
   {
    g_tm.OnTick();
+   if(InpSweepOn)
+     {
+      static datetime lastM5 = 0;
+      const datetime m5 = iTime(_Symbol, PERIOD_M5, 0);
+      if(m5 != 0 && m5 != lastM5)
+        {
+         if(lastM5 != 0)
+            g_sweep.OnBar(iTime(_Symbol, PERIOD_M5, 1));
+         lastM5 = m5;
+         SweepEvents(true);
+        }
+     }
    if(InpTestEntries && MQLInfoInteger(MQL_TESTER))
       TesterAutoEntry();
+  }
+
+//+------------------------------------------------------------------+
+//| Setup A: replay the closed M5 bars since yesterday's start so   |
+//| today's setups are on the chart after a restart (no alerts).    |
+//+------------------------------------------------------------------+
+void SweepWarmup()
+  {
+   const datetime now = TimeCurrent();
+   const datetime from = g_sessions.DayStart(now) - 86400;
+   datetime t[];
+   const int n = CopyTime(_Symbol, PERIOD_M5, from, now, t);
+   for(int i = 0; i < n - 1; i++)   // the last bar is still forming
+     {
+      g_sweep.OnBar(t[i]);
+      SweepEvents(false);
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| Setup A events: draw, journal, alert (Gatekeeper filtered).      |
+//| ALERT_ONLY: no order is ever sent from here.                     |
+//+------------------------------------------------------------------+
+void SweepEvents(const bool live)
+  {
+   GsSweepSignal sig;
+   if(g_sweep.TakeNewSignal(sig))
+     {
+      GssDrawSignal(sig);
+      const string side = sig.isBuy ? "BUY" : "SELL";
+      const string how  = sig.entryMode == GS_ENTRY_LIMIT_FVG ? "limit" : "market";
+      const string msg  = StringFormat("GS Setup A %s | %s %s swept | %s %s | SL %s | TP %s (%.1fR)",
+                                       side, sig.levelName, DoubleToString(sig.level, _Digits), how,
+                                       DoubleToString(sig.entry, _Digits), DoubleToString(sig.sl, _Digits),
+                                       DoubleToString(sig.tp, _Digits), GssR(sig));
+      if(live)
+        {
+         g_gate.Refresh();
+         const bool ok = g_gate.CanEnter();
+         GsJournalRow row;
+         CJournal::Reset(row);
+         row.event = "SETUP";
+         row.source = "SETUP_A";
+         row.direction = side;
+         row.price = sig.entry;
+         row.sl = sig.sl;
+         row.tp = sig.tp;
+         row.gatekeeperOk = ok;
+         row.gatekeeperFailed = ok ? "" : g_gate.FailedList();
+         row.mode = GsModeName(InpMode);
+         row.note = sig.levelName + " " + how;
+         g_journal.Write(row);
+         if(ok && InpSweepNotify)
+           {
+            Alert(msg);
+            if(!MQLInfoInteger(MQL_TESTER) && TerminalInfoInteger(TERMINAL_NOTIFICATIONS_ENABLED))
+               SendNotification(msg);
+           }
+         else
+            Print(msg, ok ? "" : " | Gatekeeper: " + g_gate.FailedList() + " - no alert");
+        }
+     }
+   if(g_sweep.TakeNewOutcome(sig))
+     {
+      GssDrawOutcome(sig);
+      if(live)
+        {
+         string out = "expired";
+         if(sig.outcome == GS_OUT_WIN)
+            out = StringFormat("WIN +%.1fR (bar data)", GssR(sig));
+         else if(sig.outcome == GS_OUT_LOSS)
+            out = "LOSS -1R (bar data)";
+         Print("GS Setup A #", sig.id, " ", sig.isBuy ? "BUY " : "SELL ", sig.levelName, ": ", out);
+        }
+     }
   }
 
 //+------------------------------------------------------------------+

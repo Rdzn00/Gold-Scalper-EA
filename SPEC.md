@@ -46,20 +46,23 @@ Butang manual **tidak disekat** oleh Gatekeeper, termasuk semasa kunci harian: j
 ## 5. Setup
 
 ### 5A. Sweep + Reclaim + Konfirmasi (setup utama)
-Paras liquidity yang dipantau: Asia High/Low, PDH/PDL (toggle setiap satu).
+> Peraturan disemak semula oleh Claude (2026-12-16) atas mandat pemilik: "kau bagi cadangan terbaik, ubah kalau perlu, bagitahu apa yang diubah". Perubahan ditanda **[baru]**.
+
+Paras liquidity: Asia High/Low (aktif selepas range Asia tamat), PDH/PDL (toggle setiap satu). Semua dikira atas candle M5 yang **dah tutup** (tiada look-ahead).
 
 Untuk sisi **BUY** (cermin untuk SELL):
-1. **Sweep:** dalam kill zone, low candle M5 tembus bawah paras sekurang-kurangnya `SweepMinATR × ATR(14,M5)` (default 0.3; uji 0.3/0.6/1.0).
-2. **Reclaim:** dalam `ReclaimBars` candle (default 3), ada candle M5 **tutup semula atas** paras tu.
-3. **Displacement:** candle bullish dengan body ≥ `DispBodyATR × ATR` (default 1.0).
-4. **BOS:** close atas swing high M5 terakhir (fractal `SwingLen` bar, default 3) yang terbentuk selepas sweep bermula.
-5. **FVG:** gap antara high candle[i-2] dan low candle[i] dalam leg displacement. Jika tiada FVG → setup batal (input `RequireFVG`, default true). Jika lebih dari satu FVG → guna yang **paling dekat dengan BOS**.
-6. **Entry:** limit order di `FVG_EntryLevel` (0.5 = tengah FVG). Batal jika tak kena dalam `EntryExpiryBars` (default 6).
-7. **SL:** bawah hujung sweep − `SL_BufferATR × ATR` (default 0.2). Jika jarak SL > `MaxSL_Price` (dalam **harga**, contoh 8.0 = $8) → skip.
-8. **TP:** pilih `TP_Mode`: `OPPOSITE_LIQ` (sisi bertentangan range Asia) atau `FIXED_RR` (`RR` default 2.0). Jika OPPOSITE_LIQ beri RR < `MinRR` (1.5) → skip. Untuk sweep PDH/PDL: sasaran = paras liquidity bertentangan **terdekat** yang beri RR ≥ `MinRR`.
-9. Satu setup per paras per hari — termasuk jika limit order luput, paras tu tak boleh setup semula hari yang sama.
+1. **Sweep:** dalam kill zone, low candle tembus bawah paras ≥ `SweepMinATR × ATR(14,M5)` (0.3), dan candle sebelumnya tutup **atas** paras (harga datang dari atas) **[baru]**.
+2. **Reclaim:** dalam `ReclaimBars` (3) candle — candle sweep itu sendiri dikira **[baru]** — ada candle tutup semula atas paras.
+3. **Konfirmasi dalam `ConfirmBars` (6) candle selepas reclaim [baru — had masa]:** ada candle bullish body ≥ `DispBodyATR × ATR` (1.0) **dan** close atas swing high (fractal `SwingLen` 3) terkini yang dah disahkan — selepas sweep jika ada, jika tiada guna yang terakhir sebelum sweep **[baru]**. Swing tu mesti atas paras. Candle tutup semula bawah paras → batal.
+4. **Entry** (`EntryMode`): `LIMIT_FVG` — limit di `FVG_EntryLevel` (0.5) FVG terdekat dengan BOS, FVG ≥ `FvgMinATR × ATR` (0.1) **[baru]**; tiada FVG → batal. Atau `MARKET_BOS` — market pada close BOS **[baru, untuk perbandingan]**.
+5. **SL:** hujung sweep − `SL_BufferATR × ATR` (0.2). Jarak > `MaxSL_Price` ($8) → skip.
+6. **TP:** `FIXED_RR` (`RR` 2.0, **default [baru]**) atau `OPPOSITE_LIQ` (paras bertentangan terdekat dengan RR ≥ `MinRR` 1.5).
+7. Limit batal selepas `EntryExpiryBars` (6) **atau bila kill zone tamat**, mana dulu **[baru]**.
+8. Satu setup per paras sehari (termasuk cubaan gagal). **Satu setup aktif pada satu masa [baru]**.
 
-`TrendFilter` (H1 EMA50 sama arah): **input, default OFF.** Wajib diuji ON vs OFF — ada backtest awam yang tunjuk penapis trend merosakkan setup sweep.
+`TrendFilter` (H1 EMA50, candle H1 yang dah tutup): default OFF — wajib diuji ON vs OFF.
+**Pengurusan trade** (BE/partial/trail) diuji ON vs OFF untuk setup **[baru]**.
+**Alert:** dalam `ALERT_ONLY`, setup sentiasa dilukis; Alert + notifikasi phone **hanya bila Gatekeeper OK** **[baru]**. Setup A tak hantar order sehingga lulus §8.
 
 ### 5B. NY Opening Range Breakout (setup perbandingan)
 1. Range = high/low dari `ORB_Start` (13:30 GMT) selama `ORB_Minutes` (15).
@@ -96,12 +99,13 @@ Panel tunjuk checklist ✓/✕ dan status "BOLEH MASUK / JANGAN MASUK".
 - Strategy Tester: kalendar tak tersedia → baca `MQL5/Files/GoldScalper/news.csv` (`datetime_gmt,currency,impact,title`). Sediakan skrip kecil untuk jana CSV ni dan terangkan cara isi.
 
 ## 8. Backtest & kriteria lulus
-- Strategy Tester: "Every tick based on real ticks", simbol broker sendiri, M5.
-- Data: seberapa banyak yang broker beri (sasaran 2022→sekarang).
-- Bahagi **70% in-sample / 30% out-of-sample**. Optimasi HANYA atas in-sample.
-- Setup **LULUS** jika di out-of-sample: ≥100 trade, profit factor ≥1.3, expectancy > 0 selepas spread, max drawdown ≤20%, dan tak bergantung pada 3 trade terbesar (buang 3 terbesar → masih positif).
-- Setup gagal kekal OFF. Laporkan keputusan dalam BM dalam `docs/backtest-results.md`.
-- Bandingkan: Sweep (TrendFilter OFF vs ON), Sweep vs ORB, kill zone vs semua sesi.
+- Strategy Tester, simbol broker sendiri, M5. Saringan tetapan: "1 minute OHLC" (laptop perlahan); run akhir: "Every tick based on real ticks" **[baru]**.
+- Data broker: **Jan 2025 → sekarang** (bukan 2022 — itu yang broker ada).
+- **In-sample** Jan 2025 – Jun 2026 · **Out-of-sample** Jul – Dis 2026. Optimasi HANYA atas in-sample, grid kecil (±8–12 kombinasi). OOS dijalankan **sekali** — tak ubah tetapan selepas lihat OOS.
+- Setup **LULUS** jika di OOS: **≥ 50 trade** **[diubah dari 100: data 6 bulan]**, profit factor ≥ 1.3, expectancy > 0 selepas spread, max drawdown ≤ 20%, dan buang 3 trade terbesar → masih positif.
+- **[baru]** Selepas lulus: **forward test 1 bulan di demo** (mod AUTO) sebelum sebarang perbincangan akaun sebenar.
+- Setup gagal kekal OFF. Keputusan dalam BM: `docs/backtest-results.md` (dikira oleh `scripts/bt_report.py`).
+- Bandingkan: Sweep TrendFilter OFF vs ON · LIMIT_FVG vs MARKET_BOS · pengurusan trade ON vs OFF · Sweep vs ORB · kill zone vs semua sesi.
 
 ## 9. Fasa binaan
 1. **Fasa 1 — Asas:** scripts compile/deploy, Risk, Gatekeeper (tanpa berita), TradeManager, Panel dengan butang BUY/SELL manual, Journal. Uji di demo.
