@@ -91,7 +91,7 @@ Trade yang kau buka sendiri dari MT5 (bukan butang EA) juga direkod, dengan laju
 Dalam tester visual, MT5 **tak hantar klik butang** ke EA. Jadi untuk uji, guna input khas tester:
 
 1. View → Strategy Tester. Expert: GoldScalper\GoldScalperEA. XAUUSD.m, M5, tarikh contoh 2026.12.01–2026.12.15, **Every tick based on real ticks**, deposit 2000, **Visual mode** ✓.
-2. Tab **Inputs** → kumpulan *Strategy Tester only*: `InpTestEntries = true` (biar `InpTestEveryBars = 6`).
+2. Tab **Inputs** → kumpulan *Strategy Tester only (mechanics test, NOT a strategy)* → baris **"Tester: open test trades automatically (ignored live)"**: double-click `false` → pilih **true**. (MT5 tunjuk komen input, bukan nama `InpTestEntries`.) Biar "every N bars" = 6.
 3. Start. EA cuba buka trade **TEST** setiap 6 bar (30 min), arah **bergilir BUY/SELL**, satu trade pada satu masa, dan **hanya bila Gatekeeper lulus** (dalam kill zone).
    - Ini **bukan strategi**. Untung/rugi di sini tiada makna. Tujuannya cuma uji mekanisme.
    - Input ni **diabaikan** di chart sebenar (hanya jalan dalam tester).
