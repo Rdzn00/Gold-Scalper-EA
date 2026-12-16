@@ -74,8 +74,11 @@ input bool              InpConfirmManual     = true;   // Confirm every manual o
 
 input group "Panel & alerts"
 input bool              InpShowPanel         = true;   // Show panel
-input int               InpPanelX            = 10;     // Panel X (px)
-input int               InpPanelY            = 25;     // Panel Y (px)
+input ENUM_GS_PANEL_CORNER InpPanelCorner    = GS_CORNER_LEFT; // Panel corner (top)
+input int               InpPanelOffset       = 10;     // Panel offset from the corner (px)
+input double            InpPanelZoom         = 1.0;    // Panel zoom (x DPI scale; shrinks to fit short charts)
+input int               InpDisplayGMTOffset  = 8;      // Panel times shown in this GMT offset (8 = MYT)
+input ENUM_GS_FORCE_STATE InpDebugForceState = GS_FORCE_NONE; // Debug: force panel state (display only)
 input bool              InpNotifyLock        = true;   // Alert + phone notification when Gatekeeper locks
 
 input group "Strategy Tester only (mechanics test, NOT a strategy)"
@@ -134,13 +137,16 @@ int OnInit()
    g_tm.Init(_Symbol, InpMagic, GetPointer(g_trade), GetPointer(g_levels),
              InpUseBE, InpBE_AtR, InpUsePartial, InpPartialPct, InpTP1_R, InpUseTrail, InpTrailATR,
              InpTrailStepPoints);
-   g_panel.Init(0, InpPanelX, InpPanelY);
+   g_panel.Init(0, InpPanelCorner, InpPanelOffset, InpPanelZoom);
+   Print("GoldScalper panel fonts (ui / numbers / headings): ", g_panel.FontsInfo());
+   if(InpDebugForceState != GS_FORCE_NONE)
+      Print("GoldScalper: DebugForceState = ", EnumToString(InpDebugForceState), " (display only, not for trading)");
 
    // Drop per-position flags not touched for 30 days.
    GlobalVariablesDeleteAll(GsGvPrefix(), TimeCurrent() - 30 * 86400);
 
-   EventSetTimer(1);
-   RefreshAll();
+   EventSetMillisecondTimer(500);
+   RefreshAll(true);
    PrintFormat("GoldScalper started: mode %s, risk %.2f%% (cap %.1f%%), max lot %.2f, GMT offset now %+d",
                GsModeName(InpMode), g_risk.EffectiveRiskPct(), GS_HARD_MAX_RISK_PCT, InpMaxLot,
                g_sessions.OffsetHours(TimeCurrent()));
@@ -159,8 +165,6 @@ void OnDeinit(const int reason)
 void OnTick()
   {
    g_tm.OnTick();
-   if(MQLInfoInteger(MQL_TESTER) && MQLInfoInteger(MQL_VISUAL_MODE))
-      PollTesterButtons();
    if(InpTestEntries && MQLInfoInteger(MQL_TESTER))
       TesterAutoEntry();
   }
@@ -191,30 +195,39 @@ void TesterAutoEntry()
       return;   // respect the Gatekeeper so locks can be observed
    ManualTrade(nextBuy, "TEST");
    nextBuy = !nextBuy;
-   RefreshAll();
-  }
-
-//+------------------------------------------------------------------+
-//| Visual tester: button clicks are not delivered to OnChartEvent,  |
-//| so poll the button state on each tick (tester only).             |
-//+------------------------------------------------------------------+
-void PollTesterButtons()
-  {
-   const bool buy  = g_panel.BuyPressed();
-   const bool sell = g_panel.SellPressed();
-   if(!buy && !sell)
-      return;
-   g_panel.ResetButtons();
-   if(buy && sell)
-      return;   // ambiguous: ignore both
-   ManualTrade(buy);
-   RefreshAll();
+   RefreshAll(false);
   }
 
 //+------------------------------------------------------------------+
 void OnTimer()
   {
-   RefreshAll();
+   RefreshAll(false);
+   PanelDebugScreenshot();
+  }
+
+//+------------------------------------------------------------------+
+//| DebugForceState: save one chart screenshot of the forced state   |
+//| to MQL5/Files/GoldScalper/panel-v2-<state>.png (PANEL_V2 §7).    |
+//+------------------------------------------------------------------+
+void PanelDebugScreenshot()
+  {
+   static int ticks = 0;
+   if(InpDebugForceState == GS_FORCE_NONE || !InpShowPanel || MQLInfoInteger(MQL_TESTER) || ticks > 4)
+      return;
+   if(++ticks != 4)   // ~2 s after start, once the panel is drawn
+      return;
+   string st = "standby";
+   if(InpDebugForceState == GS_FORCE_CLEARED)
+      st = "cleared";
+   else if(InpDebugForceState == GS_FORCE_LOCKED)
+      st = "locked";
+   const string file = "GoldScalper\\panel-v2-" + st + ".png";
+   const int w = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+   const int h = (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS, 0);
+   if(ChartScreenShot(0, file, w, h, ALIGN_LEFT))
+      Print("GoldScalper: panel screenshot saved to MQL5\\Files\\", file);
+   else
+      Print("GoldScalper: panel screenshot failed (", GetLastError(), ")");
   }
 
 //+------------------------------------------------------------------+
@@ -265,9 +278,91 @@ bool ManualStop(const bool isBuy, const double entry, double &sl, string &how)
   }
 
 //+------------------------------------------------------------------+
-//| Build panel data and redraw.                                     |
+//| Panel helpers (display only).                                    |
 //+------------------------------------------------------------------+
-void RefreshAll()
+string PanelDot()   { return " " + ShortToString(0xB7) + " "; }
+string PanelTimes() { return ShortToString(0xD7); }
+
+string PanelMoney(const double v)
+  {
+   const string ccy = AccountInfoString(ACCOUNT_CURRENCY);
+   const string m = GsMoney(MathAbs(v));
+   const string sign = v < 0.0 ? "-" : "";
+   return ccy == "USD" ? sign + "$" + m : sign + m + " " + ccy;
+  }
+
+// Server time -> owner's display time (InpDisplayGMTOffset, MYT = +8).
+datetime PanelDisplayTime(const datetime server)
+  {
+   return g_sessions.ToGMT(server) + (datetime)(InpDisplayGMTOffset * 3600);
+  }
+
+string PanelHHMM(const datetime t) { return TimeToString(t, TIME_MINUTES); }
+
+//+------------------------------------------------------------------+
+//| Kill zone line for the footer / reason: active one, else next.   |
+//+------------------------------------------------------------------+
+string PanelKillZoneText(const datetime server, bool &active, string &nextName, datetime &nextDisplay)
+  {
+   active = false;
+   nextName = "";
+   nextDisplay = 0;
+   const datetime gmt  = g_sessions.ToGMT(server);
+   const long     g    = (long)gmt;
+   const datetime day0 = (datetime)(g - g % 86400);
+   const datetime off  = (datetime)(InpDisplayGMTOffset * 3600);
+
+   string kz;
+   if(g_sessions.InKillZone(server, kz))
+     {
+      active = true;
+      const bool london = g_sessions.InLondonKZ(server);
+      datetime e = day0 + (datetime)((london ? g_sessions.LondonEndMin() : g_sessions.NYEndMin()) * 60);
+      if(e <= gmt)
+         e += 86400;
+      return (london ? "London" : "NY") + " active" + PanelDot() + "ends " + PanelHHMM(e + off);
+     }
+
+   datetime best = 0;
+   for(int d = 0; d < 5 && best == 0; d++)
+     {
+      const datetime day = day0 + (datetime)(d * 86400);
+      MqlDateTime t;
+      TimeToStruct(day, t);
+      if(t.day_of_week == 0 || t.day_of_week == 6)
+         continue;   // no kill zones at the weekend
+      const datetime lon = day + (datetime)(g_sessions.LondonStartMin() * 60);
+      const datetime ny  = day + (datetime)(g_sessions.NYStartMin() * 60);
+      if(lon > gmt && (best == 0 || lon < best))
+        {
+         best = lon;
+         nextName = "London";
+        }
+      if(ny > gmt && (best == 0 || ny < best))
+        {
+         best = ny;
+         nextName = "NY";
+        }
+     }
+   if(best == 0)
+      return "-";
+   nextDisplay = best + off;
+   string when = PanelHHMM(nextDisplay);
+   MqlDateTime a, b;
+   TimeToStruct(gmt + off, a);
+   TimeToStruct(nextDisplay, b);
+   if(a.day != b.day)
+     {
+      static string wd[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+      when = wd[b.day_of_week] + " " + when;
+     }
+   return "Next " + nextName + " " + when;
+  }
+
+//+------------------------------------------------------------------+
+//| Build panel data and redraw (only if something changed).         |
+//+------------------------------------------------------------------+
+void RefreshAll(const bool force = false)
   {
    g_gate.Refresh();
 
@@ -290,56 +385,193 @@ void RefreshAll()
    if(!InpShowPanel)
       return;
 
+   const string   dot = PanelDot();
+   const datetime now = TimeCurrent();
    GsDayStats st;
    g_gate.GetStats(st);
    const double balance = AccountInfoDouble(ACCOUNT_BALANCE);
-   const string ccy = AccountInfoString(ACCOUNT_CURRENCY);
 
    GsPanelData d;
-   d.mode       = GsModeName(InpMode);
-   d.symbolLine = _Symbol + " | M5 | Baki " + GsMoney(balance) + " " + ccy;
-   d.riskLine   = DoubleToString(g_risk.EffectiveRiskPct(), 1) + "% = " + GsMoney(balance * g_risk.EffectiveRiskPct() / 100.0) + " " + ccy;
-   d.slLine     = InpManualSLMode == GS_MANUAL_SL_SWING ? "Swing (ATRx" + DoubleToString(InpManualSL_ATR, 1) + ")"
-                                                         : "ATRx" + DoubleToString(InpManualSL_ATR, 1);
-   d.tpLine     = "RR " + DoubleToString(InpRR, 1);
-   d.tmLine     = g_tm.Describe();
+   //--- Header + stats
+   d.mode = GsModeName(InpMode);
+   StringReplace(d.mode, "_", " ");
+   d.debug      = InpDebugForceState != GS_FORCE_NONE;
+   d.symLine    = _Symbol + dot + StringSubstr(EnumToString(_Period), 7) + dot + "server " + PanelHHMM(now);
+   d.balance    = PanelMoney(balance);
+   d.pl         = (st.closedPL >= 0.0 ? "+" : "") + PanelMoney(st.closedPL);
+   d.plNegative = st.closedPL < 0.0;
+   d.risk       = PanelMoney(balance * g_risk.EffectiveRiskPct() / 100.0);
 
-   // Preview of what each manual button would send.
+   //--- Gatekeeper grid. States come from the Gatekeeper's own checks,
+   //    which Refresh() always adds in this order: kill zone, spread,
+   //    news, trades, consecutive losses, daily loss.
+   bool kzActive = false;
+   string kzNext = "";
+   datetime kzNextAt = 0;
+   const string kzText = PanelKillZoneText(now, kzActive, kzNext, kzNextAt);
+   const long   spread = SymbolInfoInteger(_Symbol, SYMBOL_SPREAD);
+   const double lossLimit = st.dayStartBalance * g_gate.DailyLossPct() / 100.0;
+   const double lossMoney = st.closedPL < 0.0 ? -st.closedPL : 0.0;
+
+   d.cell[0].label = "Kill zone";
+   d.cell[0].value = !InpOnlyKillZone ? "Off" : (kzActive ? (g_sessions.InLondonKZ(now) ? "London active" : "NY active") : "Outside");
+   d.cell[1].label = "Spread";
+   d.cell[1].value = IntegerToString(spread) + " / " + IntegerToString(InpMaxSpreadPoints) + " pt";
+   d.cell[2].label = "USD news";
+   d.cell[2].value = "Phase 2";
+   d.cell[3].label = "Trades";
+   d.cell[3].value = IntegerToString(st.trades) + " / " + IntegerToString(g_gate.MaxTrades());
+   d.cell[4].label = "Loss streak";
+   d.cell[4].value = IntegerToString(st.consecLosses) + " / " +
+                     (g_gate.MaxConsecLoss() > 0 ? IntegerToString(g_gate.MaxConsecLoss()) : "Off");
+   d.cell[5].label = "Daily loss";
+   d.cell[5].value = PanelMoney(lossMoney) + " / " + PanelMoney(lossLimit);
+   for(int i = 0; i < 6; i++)
+     {
+      GsCheck c;
+      d.cell[i].state = g_gate.GetCheck(i, c) ? c.state : GS_CHECK_WARN;
+     }
+
+   //--- State + reason (priority: Locked > Kill zone > USD news > Spread > Trades)
+   const bool locked = g_gate.IsLocked();
+   ENUM_GS_PANEL_STATE state = locked ? GS_PS_LOCKED : (g_gate.CanEnter() ? GS_PS_CLEARED : GS_PS_STANDBY);
+   if(InpDebugForceState == GS_FORCE_STANDBY)
+      state = GS_PS_STANDBY;
+   else if(InpDebugForceState == GS_FORCE_CLEARED)
+      state = GS_PS_CLEARED;
+   else if(InpDebugForceState == GS_FORCE_LOCKED)
+      state = GS_PS_LOCKED;
+
+   string reason = "";
+   if(state == GS_PS_LOCKED)
+     {
+      string why = "Locked for today";
+      if(g_gate.MaxConsecLoss() > 0 && st.consecLosses >= g_gate.MaxConsecLoss())
+         why = "Loss streak limit hit";
+      else if(g_gate.DailyLossPct() > 0.0 && st.lossPct >= g_gate.DailyLossPct())
+         why = "Daily loss limit hit";
+      else if(g_gate.DailyTarget() > 0.0 && st.closedPL >= g_gate.DailyTarget())
+         why = "Daily target reached";
+      else if(InpDebugForceState == GS_FORCE_LOCKED)
+         why = "Loss streak limit hit";
+      const datetime until = locked ? g_gate.LockUntil() : g_sessions.DayStart(now) + 86400;
+      reason = why + dot + "resumes " + PanelHHMM(PanelDisplayTime(until));
+      if(InpDebugForceState == GS_FORCE_LOCKED)
+         d.cell[4].state = GS_CHECK_FAIL;
+     }
+   else if(state == GS_PS_CLEARED)
+     {
+      reason = "All conditions met" + dot + "awaiting setup";
+      if(InpDebugForceState == GS_FORCE_CLEARED)
+         for(int i = 0; i < 6; i++)
+            if(d.cell[i].state == GS_CHECK_FAIL)
+               d.cell[i].state = GS_CHECK_OK;
+     }
+   else
+     {
+      if(InpDebugForceState == GS_FORCE_STANDBY)
+         d.cell[0].state = GS_CHECK_FAIL;
+      if(d.cell[0].state == GS_CHECK_FAIL)
+         reason = "Outside kill zone" + (kzNext != "" ? dot + kzNext + " opens " + PanelHHMM(kzNextAt) : "");
+      else if(d.cell[2].state == GS_CHECK_FAIL)
+         reason = "USD news blackout";
+      else if(d.cell[1].state == GS_CHECK_FAIL)
+         reason = "Spread too wide" + dot + d.cell[1].value;
+      else if(d.cell[3].state == GS_CHECK_FAIL)
+         reason = "Trade limit reached" + dot + d.cell[3].value;
+      else
+         reason = "Conditions not met";
+     }
+   d.state = state;
+   d.reason = reason;
+   d.scoreMax = 6;
+   d.score = 0;
+   for(int i = 0; i < 6; i++)
+      if(d.cell[i].state != GS_CHECK_FAIL)
+         d.score++;
+
+   //--- ORDER card: preview of what each button would send
+   d.riskPct = g_risk.EffectiveRiskPct();
+   const string atrTxt = "ATR" + PanelTimes() + DoubleToString(InpManualSL_ATR, 1);
+   d.slLine = InpManualSLMode == GS_MANUAL_SL_SWING ? "Swing" + dot + atrTxt : atrTxt;
+   d.tpLine = "RR " + DoubleToString(InpRR, 1);
+
    const double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
    const double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
-   double slB = 0.0, slS = 0.0;
-   string howB = "", howS = "";
-   GsLotResult lrB, lrS;
-   CRisk::ResetResult(lrB);
-   CRisk::ResetResult(lrS);
    const double minSL = MinSLDistanceNow();
-   const bool stB = ManualStop(true, ask, slB, howB);
-   const bool stS = ManualStop(false, bid, slS, howS);
-   const bool nearB = stB && (ask - slB) < minSL;
-   const bool nearS = stS && (slS - bid) < minSL;
-   const bool okB = stB && !nearB && g_risk.CalcLot(ask - slB, lrB);
-   const bool okS = stS && !nearS && g_risk.CalcLot(slS - bid, lrS);
-   d.buyLine  = okB ? DoubleToString(lrB.lot, 2) : "-";
-   d.sellLine = okS ? DoubleToString(lrS.lot, 2) : "-";
-   // "!" marks an SL that is too close (below the minimum distance).
-   d.slInfo   = (stB ? DoubleToString(ask - slB, _Digits) + (nearB ? "!" : "") : "-") + " / " +
-                (stS ? DoubleToString(slS - bid, _Digits) + (nearS ? "!" : "") : "-");
+   for(int side = 0; side < 2; side++)
+     {
+      const bool   isBuy = side == 0;
+      const double entry = isBuy ? ask : bid;
+      double sl = 0.0;
+      string how = "";
+      GsLotResult lr;
+      CRisk::ResetResult(lr);
+      string lot = "-";
+      string sub = "No valid SL";
+      if(ManualStop(isBuy, entry, sl, how))
+        {
+         const double dist = isBuy ? entry - sl : sl - entry;
+         const string ds = DoubleToString(dist, _Digits);
+         if(dist < minSL)
+            sub = "SL " + ds + " too close";
+         else if(g_risk.CalcLot(dist, lr))
+           {
+            lot = DoubleToString(lr.lot, 2);
+            sub = "SL " + ds + dot + PanelMoney(lr.riskMoney);
+           }
+         else
+            sub = "SL " + ds + " too wide";
+        }
+      if(isBuy)
+        {
+         d.buyLot = lot;
+         d.buySub = sub;
+        }
+      else
+        {
+         d.sellLot = lot;
+         d.sellSub = sub;
+        }
+     }
+   d.note = "";
+   if(state == GS_PS_STANDBY)
+      d.note = "Manual entry not advised" + dot + "alert only";
+   else if(state == GS_PS_LOCKED)
+      d.note = "Trading locked for this session";
+   d.chip[0] = InpUseBE ? "BE " + DoubleToString(InpBE_AtR, 1) + "R" : "BE off";
+   d.chip[1] = InpUsePartial ? "Partial @" + DoubleToString(InpTP1_R, 1) + "R" : "Partial off";
+   d.chip[2] = InpUseTrail ? "Trail " + DoubleToString(InpTrailATR, 1) + " ATR" : "Trail off";
 
-   d.tradesToday   = st.trades;
-   d.maxTrades     = g_gate.MaxTrades();
-   d.consecLosses  = st.consecLosses;
-   d.maxConsec     = g_gate.MaxConsecLoss();
-   d.plToday       = st.closedPL;
-   const double lossLimitMoney = st.dayStartBalance * g_gate.DailyLossPct() / 100.0;
-   d.dailyLossLine = GsMoney(st.closedPL < 0 ? -st.closedPL : 0.0) + " / " + GsMoney(lossLimitMoney);
-   d.targetLine    = g_gate.DailyTarget() > 0.0 ? GsMoney(st.closedPL) + " / " + GsMoney(g_gate.DailyTarget()) : "OFF";
-
+   //--- SESSION card (trading day = server day)
    MqlDateTime t;
-   TimeToStruct(TimeCurrent(), t);
-   static string days[7] = {"AHAD", "ISNIN", "SELASA", "RABU", "KHAMIS", "JUMAAT", "SABTU"};
-   d.dayName = days[t.day_of_week];
+   TimeToStruct(now, t);
+   static string days[7] = {"SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"};
+   d.dayName   = days[t.day_of_week];
+   d.trades    = st.trades;
+   d.maxTrades = g_gate.MaxTrades();
+   d.streak    = st.consecLosses;
+   d.maxStreak = g_gate.MaxConsecLoss();
+   d.lossText  = PanelMoney(lossMoney) + " / " + PanelMoney(lossLimit);
+   d.lossFrac  = lossLimit > 0.0 ? lossMoney / lossLimit : 0.0;
+   if(g_gate.DailyTarget() > 0.0)
+     {
+      d.targetText = PanelMoney(st.closedPL) + " / " + PanelMoney(g_gate.DailyTarget());
+      d.targetFrac = MathMax(0.0, st.closedPL) / g_gate.DailyTarget();
+     }
+   else
+     {
+      d.targetText = "Off";
+      d.targetFrac = -1.0;
+     }
 
-   g_panel.Update(d, g_gate);
+   //--- Footer
+   d.footLeftLabel  = "Kill zone";
+   d.footLeft       = kzText;
+   d.footRightLabel = "News";
+   d.footRight      = "Phase 2";
+
+   g_panel.Update(d, force);
   }
 
 //+------------------------------------------------------------------+
@@ -537,21 +769,44 @@ void ManualTrade(const bool isBuy, const string source = "MANUAL")
 //+------------------------------------------------------------------+
 void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
   {
-   if(id != CHARTEVENT_OBJECT_CLICK)
+   if(id == CHARTEVENT_CHART_CHANGE)
+     {
+      g_panel.OnChartChange();
+      RefreshAll(true);
       return;
-   if(MQLInfoInteger(MQL_TESTER))
-      return;   // tester uses PollTesterButtons (avoids a double order)
-   if(g_panel.IsBuyClick(sparam))
-     {
-      g_panel.ResetButtons();
-      ManualTrade(true);
-      RefreshAll();
      }
-   else if(g_panel.IsSellClick(sparam))
+   // Only the click on the panel object itself is handled (one event per click,
+   // so a single click can never send two orders).
+   if(id != CHARTEVENT_OBJECT_CLICK || MQLInfoInteger(MQL_TESTER))
+      return;
+   const ENUM_GS_PANEL_ACTION a = g_panel.HitTest(sparam, lparam, dparam);
+   switch(a)
      {
-      g_panel.ResetButtons();
-      ManualTrade(false);
-      RefreshAll();
+      case GS_PA_BUY:
+      case GS_PA_SELL:
+         // PANEL_V2: while LOCKED the buttons do nothing (the panel already
+         // returns NONE when it shows LOCKED; this also covers a forced state).
+         if(g_gate.IsLocked())
+           {
+            Print("GoldScalper: Gatekeeper locked - manual ", a == GS_PA_BUY ? "BUY" : "SELL", " ignored.");
+            return;
+           }
+         ManualTrade(a == GS_PA_BUY);
+         RefreshAll(true);
+         break;
+      case GS_PA_RISK_05:
+      case GS_PA_RISK_1:
+      case GS_PA_RISK_2:
+        {
+         const double pct = a == GS_PA_RISK_05 ? 0.5 : (a == GS_PA_RISK_1 ? 1.0 : 2.0);
+         if(g_risk.SetRiskPct(pct))
+            PrintFormat("GoldScalper: risk per trade set to %.1f%% from the panel (hard cap %.1f%%, until EA restart)",
+                        g_risk.EffectiveRiskPct(), GS_HARD_MAX_RISK_PCT);
+         RefreshAll(true);
+         break;
+        }
+      default:
+         break;
      }
   }
 

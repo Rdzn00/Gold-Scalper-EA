@@ -44,6 +44,11 @@ public:
    bool              InLondonKZ(const datetime server) const;
    bool              InNewYorkKZ(const datetime server) const;
    bool              InKillZone(const datetime server, string &name) const;
+   //--- Kill zone bounds, minutes of the GMT day (for display).
+   int               LondonStartMin(void) const { return m_lonStart; }
+   int               LondonEndMin(void) const   { return m_lonEnd; }
+   int               NYStartMin(void) const     { return m_nyStart; }
+   int               NYEndMin(void) const       { return m_nyEnd; }
    string            SessionName(const datetime server) const;
   };
 

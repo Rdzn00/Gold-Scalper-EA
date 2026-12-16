@@ -15,7 +15,9 @@
 //| - A position closed by its breakeven SL is not a loss.           |
 //| - Trades today counts every position opened on the symbol        |
 //|   today (manual included); a partial close is still 1 trade.     |
-//| - Manual buttons are only warned, never blocked (EA decides).    |
+//| - Manual buttons: warned while conditions fail (STANDBY); since  |
+//|   panel v2 (PANEL_V2.md) they do nothing while LOCKED. That rule |
+//|   lives in the EA / panel, not here.                             |
 //+------------------------------------------------------------------+
 #ifndef GS_GATEKEEPER_MQH
 #define GS_GATEKEEPER_MQH
