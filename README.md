@@ -51,13 +51,13 @@
 ## 📍 Kita kat mana sekarang?
 
 ```
-[■■□□□□□□□□]  Fasa 0 ✅ siap → Fasa 1 — Asas
+[■■■□□□□□□□]  Fasa 0 ✅ siap → Fasa 1 — Asas (kod ditulis, tunggu compile & uji)
 ```
 
 | Fasa | Apa | Status |
 |---|---|---|
 | **0** | Persediaan: repo, laptop, data broker, jawab soalan terbuka | ✅ Siap |
-| **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | 🟡 Seterusnya |
+| **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | 🟡 Kod ditulis — uji: [`docs/fasa1-uji.md`](docs/fasa1-uji.md) |
 | **2** | Mata: indicator GoldMapper + NewsFilter | ⚪ Belum |
 | **3** | Setup Sweep & ORB + **backtest** | ⚪ Belum |
 | **4** | Alert phone + laporan jurnal mingguan | ⚪ Belum |
@@ -153,6 +153,7 @@ gold-scalper-ea/
 ├── docs/
 │   ├── PLAN.md            ← pelan fasa + soalan terbuka
 │   ├── fasa0-panduan.md   ← langkah persediaan laptop & MT5
+│   ├── fasa1-uji.md       ← cara uji Fasa 1 (EA, panel, Gatekeeper)
 │   ├── mockups/           ← gambar rupa EA + sumber HTML
 │   └── backtest-results.md  (Fasa 3)
 ├── scripts/
