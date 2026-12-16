@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| Panel.mqh — EA panel v2, drawn on one CCanvas bitmap (PANEL_V2)  |
+//| Panel.mqh — EA panel v3 (wide), one CCanvas bitmap (PANEL_V2 + v3) |
 //| Gold Scalper Toolkit                                             |
 //|                                                                  |
 //| Pure display. The EA fills GsPanelData each refresh and calls    |
@@ -14,11 +14,11 @@
 #include <Canvas/Canvas.mqh>
 #include <GoldScalper/Common.mqh>
 
-//--- Base layout in CSS pixels of the mock-up (artboard "EA panel v2").
-#define GS_PW        360
-#define GS_PH        760   // 880 in PANEL_V2; content needs 760 (no empty band)
-#define GS_PAD       14
-#define GS_GAP       10
+//--- Base layout in CSS pixels of the mock-up (artboard "EA panel v3").
+#define GS_PW        760   // panel v3: wide layout for a laptop chart
+#define GS_PH        460
+#define GS_PAD       16
+#define GS_GAP       12
 #define GS_MAX_HITS  8
 
 //--- Palette (PANEL_V2 §3), 0xRRGGBB.
@@ -27,8 +27,8 @@
 #define GS_RGB_CARD      0x131922
 #define GS_RGB_CARD_BRD  0x1F2733
 #define GS_RGB_TEXT      0xE6E8EC
-#define GS_RGB_TEXT2     0xC9CED6
-#define GS_RGB_LABEL     0x8B93A1
+#define GS_RGB_TEXT2     0xD5DAE1   // v3: a touch brighter for small text
+#define GS_RGB_LABEL     0x9AA3B2   // v3
 #define GS_RGB_GOLD      0xE0B44C
 #define GS_RGB_BUY       0x2563EB
 #define GS_RGB_SELL      0xD97706
@@ -254,7 +254,7 @@ private:
                          const uint argb, const uint align = TA_LEFT | TA_TOP);
    int               TextW(const string s, const int kind, const int px, const int weight);
    void              AddHit(const int x, const int y, const int w, const int h, const ENUM_GS_PANEL_ACTION a);
-   void              Bars(const int right, const int cy, const int filled, const int total, const uint on);
+   int               Bars(const int x, const int cy, const int filled, const int total, const uint on);
    void              Draw(const GsPanelData &d);
    string            Serialize(const GsPanelData &d) const;
 
@@ -462,19 +462,19 @@ void CPanel::AddHit(const int x, const int y, const int w, const int h, const EN
   }
 
 //+------------------------------------------------------------------+
-//| Row of small bars (18 x 6, gap 5) ending at x = right.           |
+//| Row of bars (18 x 8, gap 8) starting at x; returns the x after   |
+//| the last bar plus the gap.                                       |
 //+------------------------------------------------------------------+
-void CPanel::Bars(const int right, const int cy, const int filled, const int total, const uint on)
+int CPanel::Bars(const int x, const int cy, const int filled, const int total, const uint on)
   {
    const int n = GsImin(total, 10);
-   if(n <= 0)
-      return;
-   int bx = right - (n * 18 + (n - 1) * 5);
+   int bx = x;
    for(int i = 0; i < n; i++)
      {
-      Box(bx, cy - 3, 18, 6, 3, i < filled ? on : Argb(GS_RGB_EMPTY), 0);
-      bx += 23;
+      Box(bx, cy - 4, 18, 8, 4, i < filled ? on : Argb(GS_RGB_EMPTY), 0);
+      bx += 18 + 8;
      }
+   return bx;
   }
 
 //+------------------------------------------------------------------+
@@ -486,7 +486,8 @@ string CPanel::Serialize(const GsPanelData &d) const
               d.sellLot + "|" + d.sellSub + "|" + d.note + "|" + d.dayShort + "|" + d.targetText + "|" +
               IntegerToString(d.trades) + "/" + IntegerToString(d.maxTrades) + "|" +
               IntegerToString(d.streak) + "/" + IntegerToString(d.maxStreak) + "|" + d.lossText + "|" +
-              d.footLeft + "|" + d.footRight + (d.footRightWarn ? "!" : "") + "|" + DoubleToString(m_scale, 3);
+              DoubleToString(d.lossFrac, 3) + "|" + d.footLeft + "|" + d.footRight + (d.footRightWarn ? "!" : "") + "|" +
+              DoubleToString(m_scale, 3);
    for(int i = 0; i < 6; i++)
       s += "|" + d.cell[i].label + "=" + d.cell[i].value + ":" + IntegerToString((int)d.cell[i].state) +
            (d.cell[i].highlight ? "h" : "");
@@ -509,22 +510,22 @@ void CPanel::Update(const GsPanelData &d, const bool force)
   }
 
 //+------------------------------------------------------------------+
-//| Layout follows the mock-up artboard "EA panel v2" (CSS px):      |
-//| padding 14, gap 10, cards with 1 px border + 12 px padding.      |
+//| Layout follows the mock-up artboard "EA panel v3" (CSS px):      |
+//| 760 x 460, padding 16, gap 12; header row, two columns (status | |
+//| order), session strip at the bottom. Cards: 1 px border.         |
 //+------------------------------------------------------------------+
 void CPanel::Draw(const GsPanelData &d)
   {
    m_hitN = 0;
    m_cv.Erase(0);
 
-   const int  inner = GS_PW - 2 * GS_PAD;      // 332
-   const int  rEdge = GS_PW - GS_PAD - 13;     // right edge of card content
    const uint cText  = Argb(GS_RGB_TEXT);
    const uint cText2 = Argb(GS_RGB_TEXT2);
    const uint cLabel = Argb(GS_RGB_LABEL);
    const uint cCard  = Argb(GS_RGB_CARD);
    const uint cCardB = Argb(GS_RGB_CARD_BRD);
    const uint cDeep  = Argb(GS_RGB_BG);
+   const string dot  = " " + ShortToString(0xB7) + " ";
 
    uint   accent = Argb(GS_RGB_WARN);
    uint   stBg   = Argb(0x2A2210);
@@ -549,13 +550,15 @@ void CPanel::Draw(const GsPanelData &d)
      }
    m_buttonsLive = d.state != GS_PS_LOCKED;
 
-   //--- Panel background (square, 1 px border)
-   Box(0, 0, GS_PW, GS_PH, 0, cDeep, Argb(GS_RGB_BG_BRD));
+   //--- Panel background
+   Box(0, 0, GS_PW, GS_PH, 12, cDeep, Argb(GS_RGB_BG_BRD));
 
-   //--- 1. Header (34 high)
-   int y = GS_PAD;
-   Txt(GS_PAD, y, "GOLD SCALPER", 2, 16, FW_BOLD, Argb(GS_RGB_GOLD));
-   Txt(GS_PAD, y + 21, d.symLine, 1, 11, FW_NORMAL, cLabel);
+   //--- 1. Header row (48 high): title | 3 stats | mode pill
+   const int hy = GS_PAD;
+   Txt(GS_PAD, hy + 3, "GOLD SCALPER", 2, 20, FW_BOLD, Argb(GS_RGB_GOLD));
+   Txt(GS_PAD, hy + 29, d.symLine, 1, 13, FW_NORMAL, cLabel);
+   const int titleW = GsImax(TextW("GOLD SCALPER", 2, 20, FW_BOLD), TextW(d.symLine, 1, 13, FW_NORMAL));
+
    uint pFg  = Argb(0x9DBDF5);
    uint pBg  = Argb(0x1A2333);
    uint pBrd = Argb(0x2B3A55);
@@ -571,52 +574,69 @@ void CPanel::Draw(const GsPanelData &d)
       pBg = Argb(0x2A1215);
       pBrd = Argb(0x7F1D1D);
      }
-   const int pillW = TextW(d.mode, 0, 11, FW_SEMIBOLD) + 22;
-   const int pillX = GS_PW - GS_PAD - pillW;
-   Box(pillX, y + 5, pillW, 24, 6, pBg, pBrd);
-   Txt(pillX + pillW / 2, y + 17, d.mode, 0, 11, FW_SEMIBOLD, pFg, TA_CENTER | TA_VCENTER);
+   const int pillW = TextW(d.mode, 0, 13, FW_SEMIBOLD) + 26;
+   int rightX = GS_PW - GS_PAD - pillW;
+   Box(rightX, hy + 9, pillW, 30, 6, pBg, pBrd);
+   Txt(rightX + pillW / 2, hy + 24, d.mode, 0, 13, FW_SEMIBOLD, pFg, TA_CENTER | TA_VCENTER);
    if(d.debug)
      {
-      const int dw = TextW("DEBUG", 0, 10, FW_SEMIBOLD) + 14;
-      Box(pillX - dw - 6, y + 7, dw, 20, 6, Argb(0x2A2210), Argb(0x6B5320));
-      Txt(pillX - 6 - dw / 2, y + 17, "DEBUG", 0, 10, FW_SEMIBOLD, Argb(GS_RGB_WARN), TA_CENTER | TA_VCENTER);
+      const int dw = TextW("DEBUG", 0, 11, FW_SEMIBOLD) + 16;
+      rightX -= dw + 8;
+      Box(rightX, hy + 12, dw, 24, 6, Argb(0x2A2210), Argb(0x6B5320));
+      Txt(rightX + dw / 2, hy + 24, "DEBUG", 0, 11, FW_SEMIBOLD, Argb(GS_RGB_WARN), TA_CENTER | TA_VCENTER);
      }
-   y += 34 + GS_GAP;
-
-   //--- 2. Three stats (48 high, gap 6)
-   const int statW = (inner - 12) / 3;
-   string statK[3] = {"Balance", "Today P/L", "Risk"};
+   const int statX = GS_PAD + titleW + 16;
+   const int statW = (rightX - 16 - statX - 2 * 8) / 3;
+   string statK[3] = {"Balance", "Today P/L", "Risk / trade"};
    string statV[3];
    statV[0] = d.balance;
    statV[1] = d.pl;
    statV[2] = d.risk;
    for(int i = 0; i < 3; i++)
      {
-      const int sx = GS_PAD + i * (statW + 6);
-      Box(sx, y, statW, 48, 8, cCard, cCardB);
-      Txt(sx + 11, y + 9, statK[i], 0, 11, FW_NORMAL, cLabel);
+      const int sx = statX + i * (statW + 8);
+      Box(sx, hy, statW, 48, 8, cCard, cCardB);
+      Txt(sx + 13, hy + 7, statK[i], 0, 12, FW_NORMAL, cLabel);
       uint vc = cText;
       if(i == 1)
          vc = d.plNegative ? Argb(GS_RGB_FAIL) : Argb(GS_RGB_OK);
-      Txt(sx + 11, y + 23, statV[i], 1, 14, FW_SEMIBOLD, vc);
+      Txt(sx + 13, hy + 22, statV[i], 1, 16, FW_SEMIBOLD, vc);
      }
-   y += 48 + GS_GAP;
 
-   //--- 3. Status card (224 high)
-   const int stH = 224;
-   const int cx0 = GS_PAD + 13;
-   Box(GS_PAD, y, inner, stH, 10, stBg, stBrd);
-   Txt(cx0, y + 13, title, 2, 22, FW_BOLD, accent);
-   Txt(cx0, y + 42, d.reason, 0, 12, FW_NORMAL, cText2);
-   Txt(rEdge, y + 35, IntegerToString(d.score) + "/" + IntegerToString(d.scoreMax), 1, 18, FW_SEMIBOLD, accent,
+   //--- Two columns
+   const int colY = hy + 48 + GS_GAP;                     // 76
+   const int stripH = 41;
+   const int stripY = GS_PH - GS_PAD - stripH;            // 403
+   const int colH = stripY - GS_GAP - colY;               // 315
+   const int colW = (GS_PW - 2 * GS_PAD - GS_GAP) / 2;    // 358
+   const int lx = GS_PAD;
+   const int rx = GS_PAD + colW + GS_GAP;
+
+   //--- 2. Status card (left)
+   Box(lx, colY, colW, colH, 10, stBg, stBrd);
+   const int sx0 = lx + 15;
+   const int sRight = lx + colW - 15;
+   const int sTop = colY + 15;
+   const int sBot = colY + colH - 15;
+   Txt(sx0, sTop, title, 2, 26, FW_BOLD, accent);
+   Txt(sx0, sTop + 32, d.reason, 0, 14, FW_NORMAL, cText2);
+   Txt(sRight, sTop + 24, IntegerToString(d.score) + "/" + IntegerToString(d.scoreMax), 1, 24, FW_SEMIBOLD, accent,
        TA_RIGHT | TA_VCENTER);
-   const int cellW = (inner - 26 - 6) / 2;
-   const int gy = y + 67;
+   // bottom line: next session (left) / news (right)
+   const int lineY = sBot - 16;
+   Box(sx0, lineY - 9, sRight - sx0, 1, 0, Argb(0xFFFFFF, 20), 0);
+   Txt(sx0, lineY, d.footLeft, 0, 13, FW_NORMAL, Argb(0x9DBDF5));
+   Txt(sRight, lineY, d.footRight, 0, 13, FW_NORMAL, d.footRightWarn ? Argb(0xFCD34D) : cText2, TA_RIGHT | TA_TOP);
+   // 2 x 3 grid of checks
+   const int gTop = sTop + 49 + 12;
+   const int gBot = lineY - 9 - 12;
+   const int cellW = (sRight - sx0 - 8) / 2;
+   const int cellH = (gBot - gTop - 2 * 8) / 3;
    for(int i = 0; i < 6; i++)
      {
-      const int cx = cx0 + (i % 2) * (cellW + 6);
-      const int cy = gy + (i / 2) * 50;
-      Box(cx, cy, cellW, 44, 7, cDeep, 0);
+      const int cx = sx0 + (i % 2) * (cellW + 8);
+      const int cy = gTop + (i / 2) * (cellH + 8);
+      Box(cx, cy, cellW, cellH, 8, cDeep, 0);
       uint dc = Argb(GS_RGB_OK);
       uint vc = cText2;
       if(d.cell[i].state == GS_CHECK_FAIL)
@@ -631,18 +651,19 @@ void CPanel::Draw(const GsPanelData &d)
         }
       else if(d.cell[i].highlight)
          vc = Argb(0xA7F3D0);
-      Dot(cx + 13, cy + 15, 4, dc);
-      Txt(cx + 23, cy + 8, d.cell[i].label, 0, 12, FW_SEMIBOLD, cText);
-      Txt(cx + 9, cy + 25, d.cell[i].value, 1, 11, FW_NORMAL, vc);
+      const int ty = cy + (cellH - 36) / 2;
+      Dot(cx + 15, ty + 9, 5, dc);
+      Txt(cx + 28, ty, d.cell[i].label, 0, 14, FW_SEMIBOLD, cText);
+      Txt(cx + 10, ty + 20, d.cell[i].value, 1, 13, FW_NORMAL, vc);
      }
-   y += stH + GS_GAP;
 
-   //--- 4. ORDER card
-   const bool noteShown = d.note != "";
-   const int  orH = noteShown ? 219 : 196;
-   Box(GS_PAD, y, inner, orH, 10, cCard, cCardB);
-   int oy = y + 13;
-   Txt(cx0, oy + 16, "ORDER", 0, 11, FW_SEMIBOLD, cLabel, TA_LEFT | TA_VCENTER);
+   //--- 3. ORDER card (right)
+   Box(rx, colY, colW, colH, 10, cCard, cCardB);
+   const int ox0 = rx + 15;
+   const int oRight = rx + colW - 15;
+   const int oTop = colY + 15;
+   const int oBot = colY + colH - 15;
+   Txt(ox0, oTop + 18, "ORDER", 0, 13, FW_SEMIBOLD, cLabel, TA_LEFT | TA_VCENTER);
    // Risk segmented control 0.5% | 1% | 2%
    string segT[3] = {"0.5%", "1%", "2%"};
    double segV[3] = {0.5, 1.0, 2.0};
@@ -651,98 +672,94 @@ void CPanel::Draw(const GsPanelData &d)
    int segTotal = 6 + 2 * 4;
    for(int i = 0; i < 3; i++)
      {
-      segW[i] = TextW(segT[i], 0, 12, FW_SEMIBOLD) + 20;
+      segW[i] = TextW(segT[i], 0, 14, FW_SEMIBOLD) + 28;
       segTotal += segW[i];
      }
-   const int segX = rEdge - segTotal;
-   Box(segX, oy, segTotal, 32, 7, cDeep, 0);
+   const int segX = oRight - segTotal;
+   Box(segX, oTop, segTotal, 36, 8, cDeep, 0);
    int bx = segX + 3;
    for(int i = 0; i < 3; i++)
      {
       const bool sel = MathAbs(d.riskPct - segV[i]) < 1e-6;
       if(sel)
-         Box(bx, oy + 3, segW[i], 26, 5, Argb(GS_RGB_GOLD), 0);
-      Txt(bx + segW[i] / 2, oy + 16, segT[i], 0, 12, FW_SEMIBOLD, sel ? Argb(0x1A1206) : cText2, TA_CENTER | TA_VCENTER);
-      AddHit(bx, oy + 3, segW[i], 26, segA[i]);
+         Box(bx, oTop + 3, segW[i], 30, 6, Argb(GS_RGB_GOLD), 0);
+      Txt(bx + segW[i] / 2, oTop + 18, segT[i], 0, 14, FW_SEMIBOLD, sel ? Argb(0x1A1206) : cText2, TA_CENTER | TA_VCENTER);
+      AddHit(bx, oTop + 3, segW[i], 30, segA[i]);
       bx += segW[i] + 4;
      }
-   oy += 32 + 10;
    // SL / TP line
-   Txt(cx0, oy, "SL ", 0, 12, FW_NORMAL, cText2);
-   Txt(cx0 + TextW("SL ", 0, 12, FW_NORMAL), oy, d.slLine, 0, 12, FW_SEMIBOLD, cText);
-   const int tpW = TextW(d.tpLine, 0, 12, FW_SEMIBOLD);
-   Txt(rEdge, oy, d.tpLine, 0, 12, FW_SEMIBOLD, cText, TA_RIGHT | TA_TOP);
-   Txt(rEdge - tpW, oy, "TP ", 0, 12, FW_NORMAL, cText2, TA_RIGHT | TA_TOP);
-   oy += 15 + 10;
-   // BUY / SELL, 68 high
-   const int btnW = (inner - 26 - 8) / 2;
+   const int slY = oTop + 36 + 12;
+   Txt(ox0, slY, "SL ", 0, 14, FW_NORMAL, cText2);
+   Txt(ox0 + TextW("SL ", 0, 14, FW_NORMAL), slY, d.slLine, 0, 14, FW_SEMIBOLD, cText);
+   const int tpW = TextW(d.tpLine, 0, 14, FW_SEMIBOLD);
+   Txt(oRight, slY, d.tpLine, 0, 14, FW_SEMIBOLD, cText, TA_RIGHT | TA_TOP);
+   Txt(oRight - tpW, slY, "TP ", 0, 14, FW_NORMAL, cText2, TA_RIGHT | TA_TOP);
+   // chips (bottom), note above them, buttons fill the rest
+   const int chipH = 30;
+   const int chipY = oBot - chipH;
+   const int noteY = chipY - 12 - 17;
+   const int btnY = slY + 17 + 12;
+   const int btnH = noteY - 12 - btnY;
+   const int btnW = (oRight - ox0 - 10) / 2;
    for(int i = 0; i < 2; i++)
      {
       const bool buy = i == 0;
-      const int  x = cx0 + i * (btnW + 8);
-      Box(x, oy, btnW, 68, 9, Fade(Argb(buy ? GS_RGB_BUY : GS_RGB_SELL), btnOp), 0);
-      Txt(x + btnW / 2, oy + 25, (buy ? "BUY " + d.buyLot : "SELL " + d.sellLot), 0, 16, FW_BOLD,
+      const int  x = ox0 + i * (btnW + 10);
+      Box(x, btnY, btnW, btnH, 10, Fade(Argb(buy ? GS_RGB_BUY : GS_RGB_SELL), btnOp), 0);
+      Txt(x + btnW / 2, btnY + btnH / 2 - 10, (buy ? "BUY " + d.buyLot : "SELL " + d.sellLot), 0, 22, FW_BOLD,
           Fade(Argb(0xFFFFFF), btnOp), TA_CENTER | TA_VCENTER);
-      Txt(x + btnW / 2, oy + 46, buy ? d.buySub : d.sellSub, 1, 11, FW_NORMAL,
+      Txt(x + btnW / 2, btnY + btnH / 2 + 15, buy ? d.buySub : d.sellSub, 1, 13, FW_NORMAL,
           Fade(Argb(buy ? 0xDCE7FD : 0xFEF3C7), btnOp), TA_CENTER | TA_VCENTER);
-      AddHit(x, oy, btnW, 68, buy ? GS_PA_BUY : GS_PA_SELL);
+      AddHit(x, btnY, btnW, btnH, buy ? GS_PA_BUY : GS_PA_SELL);
      }
-   oy += 68 + 10;
-   if(noteShown)
-     {
-      Txt(GS_PW / 2, oy + 6, d.note, 0, 11, FW_NORMAL, Argb(0xFCA5A5), TA_CENTER | TA_VCENTER);
-      oy += 13 + 10;
-     }
-   // Chips (equal width)
-   const int chipW = (inner - 26 - 12) / 3;
+   if(d.note != "")
+      Txt((ox0 + oRight) / 2, noteY + 8, d.note, 0, 13, FW_NORMAL, Argb(0xFCA5A5), TA_CENTER | TA_VCENTER);
+   const int chipW = (oRight - ox0 - 16) / 3;
    for(int i = 0; i < 3; i++)
      {
-      const int x = cx0 + i * (chipW + 6);
-      Box(x, oy, chipW, 25, 6, cDeep, 0);
+      const int x = ox0 + i * (chipW + 8);
+      Box(x, chipY, chipW, chipH, 6, cDeep, 0);
       const string k = d.chipK[i] + " ";
-      const int kw = TextW(k, 0, 11, FW_NORMAL);
-      const int vw = TextW(d.chipV[i], 0, 11, FW_BOLD);
-      const int sx = x + (chipW - kw - vw) / 2;
-      Txt(sx, oy + 12, k, 0, 11, FW_NORMAL, cText2, TA_LEFT | TA_VCENTER);
-      Txt(sx + kw, oy + 12, d.chipV[i], 0, 11, FW_BOLD, cText, TA_LEFT | TA_VCENTER);
+      const int kw = TextW(k, 0, 13, FW_NORMAL);
+      const int vw = TextW(d.chipV[i], 0, 13, FW_BOLD);
+      const int cx = x + (chipW - kw - vw) / 2;
+      Txt(cx, chipY + 15, k, 0, 13, FW_NORMAL, cText2, TA_LEFT | TA_VCENTER);
+      Txt(cx + kw, chipY + 15, d.chipV[i], 0, 13, FW_BOLD, cText, TA_LEFT | TA_VCENTER);
      }
-   y += orH + GS_GAP;
 
-   //--- 5. SESSION card (125 high)
-   Box(GS_PAD, y, inner, 125, 10, cCard, cCardB);
-   int sy = y + 13;
-   Txt(cx0, sy, "SESSION " + ShortToString(0xB7) + " " + d.dayShort, 0, 11, FW_SEMIBOLD, cLabel);
-   Txt(rEdge, sy, d.targetText, 0, 11, FW_NORMAL, cLabel, TA_RIGHT | TA_TOP);
-   sy += 13 + 10;
+   //--- 4. Session strip (bottom): Trades | Loss streak | Daily loss
+   Box(GS_PAD, stripY, GS_PW - 2 * GS_PAD, stripH, 10, cCard, cCardB);
+   const int cy = stripY + stripH / 2;
+   const int stripR = GS_PW - GS_PAD - 15;
+   int x = GS_PAD + 15;
    // Trades
+   Txt(x, cy, "Trades", 0, 14, FW_NORMAL, cText, TA_LEFT | TA_VCENTER);
+   x += TextW("Trades", 0, 14, FW_NORMAL) + 8;
+   x = Bars(x, cy, d.trades, d.maxTrades, d.state == GS_PS_LOCKED ? Argb(GS_RGB_FAIL) : Argb(GS_RGB_OK));
    const string tTxt = IntegerToString(d.trades) + "/" + IntegerToString(d.maxTrades);
-   Txt(cx0, sy + 7, "Trades", 0, 12, FW_NORMAL, cText, TA_LEFT | TA_VCENTER);
-   Txt(rEdge, sy + 7, tTxt, 1, 12, FW_NORMAL, cText2, TA_RIGHT | TA_VCENTER);
-   Bars(rEdge - TextW(tTxt, 1, 12, FW_NORMAL) - 4, sy + 7, d.trades, d.maxTrades,
-        d.state == GS_PS_LOCKED ? Argb(GS_RGB_FAIL) : Argb(GS_RGB_OK));
-   sy += 15 + 10;
+   Txt(x, cy, tTxt, 1, 14, FW_NORMAL, cText2, TA_LEFT | TA_VCENTER);
+   x += TextW(tTxt, 1, 14, FW_NORMAL) + 24;
    // Loss streak
    const bool   hit  = d.maxStreak > 0 && d.streak >= d.maxStreak;
    const string lTxt = IntegerToString(d.streak) + "/" + (d.maxStreak > 0 ? IntegerToString(d.maxStreak) : "Off");
-   Txt(cx0, sy + 7, "Loss streak", 0, 12, FW_NORMAL, cText, TA_LEFT | TA_VCENTER);
-   Txt(rEdge, sy + 7, lTxt, 1, 12, FW_NORMAL, hit ? Argb(0xFCA5A5) : cText2, TA_RIGHT | TA_VCENTER);
-   Bars(rEdge - TextW(lTxt, 1, 12, FW_NORMAL) - 4, sy + 7, d.streak, d.maxStreak, Argb(GS_RGB_FAIL));
-   sy += 15 + 10;
-   // Daily loss limit + bar
-   Txt(cx0, sy, "Daily loss limit", 0, 12, FW_NORMAL, cText);
-   Txt(rEdge, sy, d.lossText, 1, 12, FW_NORMAL, cText2, TA_RIGHT | TA_TOP);
-   const int barW = inner - 26;
-   Box(cx0, sy + 20, barW, 6, 3, Argb(GS_RGB_EMPTY), 0);
-   const int fillW = (int)MathRound(barW * MathMax(0.0, MathMin(1.0, d.lossFrac)));
-   if(fillW > 0)
-      Box(cx0, sy + 20, GsImax(fillW, 6), 6, 3, Argb(GS_RGB_FAIL), 0);
-
-   //--- 6. Footer card, pinned to the bottom (31 high)
-   const int fy = GS_PH - GS_PAD - 31;
-   Box(GS_PAD, fy, inner, 31, 8, cCard, cCardB);
-   Txt(GS_PAD + 11, fy + 15, d.footLeft, 0, 11, FW_NORMAL, Argb(0x9DBDF5), TA_LEFT | TA_VCENTER);
-   Txt(GS_PW - GS_PAD - 11, fy + 15, d.footRight, 0, 11, FW_NORMAL,
-       d.footRightWarn ? Argb(0xFCD34D) : cText2, TA_RIGHT | TA_VCENTER);
+   Txt(x, cy, "Loss streak", 0, 14, FW_NORMAL, cText, TA_LEFT | TA_VCENTER);
+   x += TextW("Loss streak", 0, 14, FW_NORMAL) + 8;
+   x = Bars(x, cy, d.streak, d.maxStreak, Argb(GS_RGB_FAIL));
+   Txt(x, cy, lTxt, 1, 14, FW_NORMAL, hit ? Argb(0xFCA5A5) : cText2, TA_LEFT | TA_VCENTER);
+   x += TextW(lTxt, 1, 14, FW_NORMAL) + 24;
+   // Daily loss: label, bar (fills the rest), value
+   Txt(x, cy, "Daily loss", 0, 14, FW_NORMAL, cText, TA_LEFT | TA_VCENTER);
+   x += TextW("Daily loss", 0, 14, FW_NORMAL) + 8;
+   const int lvW = TextW(d.lossText, 1, 14, FW_NORMAL);
+   Txt(stripR, cy, d.lossText, 1, 14, FW_NORMAL, cText2, TA_RIGHT | TA_VCENTER);
+   const int barW = stripR - lvW - 8 - x;
+   if(barW >= 20)
+     {
+      Box(x, cy - 4, barW, 8, 4, Argb(GS_RGB_EMPTY), 0);
+      const int fillW = (int)MathRound(barW * MathMax(0.0, MathMin(1.0, d.lossFrac)));
+      if(fillW > 0)
+         Box(x, cy - 4, GsImax(fillW, 8), 8, 4, Argb(GS_RGB_FAIL), 0);
+     }
   }
 
 //+------------------------------------------------------------------+

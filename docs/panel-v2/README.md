@@ -1,4 +1,6 @@
-# Panel v2 — pasang font & cara uji
+# Panel v3 (lebar) — pasang font & cara uji
+
+> **Kemas kini:** panel v2 (360 × 880) terlalu kecil untuk skrin laptop. Sekarang EA guna **panel v3**: 760 × 460, dua lajur, teks lebih besar. Mock-up: artboard "EA panel v3" dalam canvas *Gold Scalper Toolkit mockup*. Spesifikasi warna, keadaan dan logik masih ikut [`PANEL_V2.md`](PANEL_V2.md).
 
 Spesifikasi asal: [`PANEL_V2.md`](PANEL_V2.md). Kod: `MQL5/Include/GoldScalper/Panel.mqh` (CCanvas, satu `OBJ_BITMAP_LABEL`).
 Logik Gatekeeper, Risk dan TradeManager tak berubah: panel hanya papar data.
@@ -53,12 +55,12 @@ Untuk setiap keadaan:
 
 Semak juga:
 - **Butang risiko `0.5% | 1% | 2%`:** klik setiap satu. Pilihan bertukar warna emas, lot dan nilai Risk ($) berubah serta-merta, dan log tulis "risk per trade set to …". Had keras 2% kekal. Pilihan ni hilang bila EA di-restart (balik ke input "Risk per trade %").
-- **Saiz panel:** ikut mock-up (CSS px) × skala DPI × input "Panel zoom" (default 1.0). Kalau chart lebih pendek daripada panel (760 px), panel mengecil sampai paling kecil 75% (input "Shrink panel to fit a short chart"). Nak saiz penuh 100%: set input tu `false` dan sembunyikan Toolbox (Ctrl+T) atau guna skrin penuh (F11) supaya chart lebih tinggi.
+- **Saiz panel:** 760 × 460 px × skala DPI × input "Panel zoom" (default 1.0). Panel ni muat dalam chart laptop pada saiz penuh. Kalau chart lebih pendek, panel mengecil sampai paling kecil 75% (input "Shrink panel to fit a short chart").
 - **Penjuru kanan:** set "Panel corner" = Right. Butang masih kena tepat bila diklik.
 
 ## 3. Beza dengan spesifikasi (sebab)
 - **Klik dibaca daripada `CHARTEVENT_OBJECT_CLICK` panel itu sendiri, bukan `CHARTEVENT_CLICK`.** MT5 boleh hantar kedua-dua event untuk satu klik atas objek. Kalau baca kedua-duanya, satu klik boleh hantar dua order, jadi hanya satu event dibaca. Koordinat dan hit-test sama macam spesifikasi.
-- **Tinggi 760 px, bukan 880:** dalam mock-up, ±120 px bawah panel kosong. Footer kekal di bawah. Input "Panel zoom" dan "Shrink panel to fit" ditambah sebab chart laptop lebih pendek.
+- **Saiz 760 × 460, bukan 360 × 880:** pemilik pilih design v3 (lebar) sebab v2 terlalu kecil di laptop.
 - **"USD news" dan footer "News" tunjuk `Phase 2`:** penapis berita belum ada (Fasa 2). Paparan ni sengaja tak berwarna merah supaya tak disalah anggap sebagai halangan.
 - **Masa header ialah masa server** (spesifikasi tulis "server HH:MM"). Masa-masa lain dipapar dalam MYT (input "Panel times shown in this GMT offset" = 8).
 - **LOCKED: klik BUY/SELL diabaikan.** Ni lebih ketat daripada keputusan Fasa 0 #8 (dulu butang cuma beri amaran masa terkunci). Perubahan ni ikut PANEL_V2 §5.
