@@ -60,6 +60,7 @@ input double            InpPartialPct        = 50.0;   // Partial close %
 input double            InpTP1_R             = 1.0;    // TP1 at +R
 input bool              InpUseTrail          = true;   // ATR trailing after TP1
 input double            InpTrailATR          = 1.5;    // Trailing distance (x ATR)
+input int               InpTrailStepPoints   = 50;     // Trailing: min SL move per modify (points)
 
 input group "Manual buttons"
 input ENUM_GS_MANUAL_SL InpManualSLMode      = GS_MANUAL_SL_SWING; // Manual SL mode
@@ -129,7 +130,8 @@ int OnInit()
    g_gate.Init(_Symbol, GetPointer(g_sessions), InpMaxTradesPerDay, InpMaxConsecLosses,
                InpDailyLossPct, InpDailyTargetMoney, InpMaxSpreadPoints, InpOnlyKillZone);
    g_tm.Init(_Symbol, InpMagic, GetPointer(g_trade), GetPointer(g_levels),
-             InpUseBE, InpBE_AtR, InpUsePartial, InpPartialPct, InpTP1_R, InpUseTrail, InpTrailATR);
+             InpUseBE, InpBE_AtR, InpUsePartial, InpPartialPct, InpTP1_R, InpUseTrail, InpTrailATR,
+             InpTrailStepPoints);
    g_panel.Init(0, InpPanelX, InpPanelY);
 
    // Drop per-position flags not touched for 30 days.

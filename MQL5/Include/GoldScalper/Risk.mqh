@@ -16,7 +16,7 @@ struct GsLotResult
   {
    double            lot;         // 0 when the trade must be skipped
    double            riskMoney;   // money lost if SL is hit with this lot
-   double            riskPct;     // effective risk % used
+   double            riskPct;     // actual risk % of balance for the computed lot
    string            reason;      // why lot is 0 (empty when OK)
   };
 
@@ -98,7 +98,7 @@ double CRisk::CalcLotPure(const double balance, const double riskPct, const doub
 
    if(lot < volMin - 1e-9)
      {
-      reason = StringFormat("risiko terlalu kecil: perlu %.4f lot, minimum %.2f", raw, volMin);
+      reason = StringFormat("SL terlalu jauh untuk bajet risiko: perlu %.4f lot, minimum %.2f", raw, volMin);
       return 0.0;
      }
    riskMoneyOut = lot * lossPerLot;
@@ -108,14 +108,17 @@ double CRisk::CalcLotPure(const double balance, const double riskPct, const doub
 //+------------------------------------------------------------------+
 bool CRisk::CalcLot(const double slDistance, GsLotResult &res) const
   {
-   res.riskPct = EffectiveRiskPct();
-   res.lot = CalcLotPure(AccountInfoDouble(ACCOUNT_BALANCE), m_riskPct, slDistance,
+   const double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   res.lot = CalcLotPure(balance, m_riskPct, slDistance,
                          SymbolInfoDouble(m_symbol, SYMBOL_TRADE_TICK_SIZE),
                          SymbolInfoDouble(m_symbol, SYMBOL_TRADE_TICK_VALUE_LOSS),
                          SymbolInfoDouble(m_symbol, SYMBOL_VOLUME_MIN),
                          SymbolInfoDouble(m_symbol, SYMBOL_VOLUME_MAX),
                          SymbolInfoDouble(m_symbol, SYMBOL_VOLUME_STEP),
                          m_maxLot, res.riskMoney, res.reason);
+   // Actual risk of the rounded/capped lot (can be below the input % when
+   // the lot is floored to the step or capped by MaxLot).
+   res.riskPct = balance > 0.0 ? res.riskMoney / balance * 100.0 : 0.0;
    return res.lot > 0.0;
   }
 

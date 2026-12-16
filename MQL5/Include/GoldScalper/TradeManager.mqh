@@ -31,6 +31,7 @@ private:
    double            m_tp1R;
    bool              m_useTrail;
    double            m_trailATR;
+   double            m_trailStep;   // minimum SL improvement (price units) per trailing modify
 
    void              Manage(const ulong ticket);
    bool              MoveSL(const ulong ticket, const bool isBuy, const double newSL, const double curSL, const double tp);
@@ -39,7 +40,8 @@ public:
                      CTradeManager(void);
    void              Init(const string symbol, const long magic, CTrade *trade, CLevels *levels,
                           const bool useBE, const double beAtR, const bool usePartial, const double partialPct,
-                          const double tp1R, const bool useTrail, const double trailATR);
+                          const double tp1R, const bool useTrail, const double trailATR,
+                          const int trailStepPoints);
    void              OnTick(void);
 
    static void       RememberRisk(const long positionId, const double riskDistance, const double riskMoney);
@@ -51,14 +53,15 @@ public:
 //+------------------------------------------------------------------+
 CTradeManager::CTradeManager(void) : m_symbol(""), m_magic(0), m_trade(NULL), m_levels(NULL),
    m_useBE(true), m_beAtR(1.0), m_usePartial(true), m_partialPct(50.0), m_tp1R(1.0),
-   m_useTrail(true), m_trailATR(1.5)
+   m_useTrail(true), m_trailATR(1.5), m_trailStep(0.0)
   {
   }
 
 //+------------------------------------------------------------------+
 void CTradeManager::Init(const string symbol, const long magic, CTrade *trade, CLevels *levels,
                          const bool useBE, const double beAtR, const bool usePartial, const double partialPct,
-                         const double tp1R, const bool useTrail, const double trailATR)
+                         const double tp1R, const bool useTrail, const double trailATR,
+                         const int trailStepPoints)
   {
    m_symbol     = symbol;
    m_magic      = magic;
@@ -71,6 +74,7 @@ void CTradeManager::Init(const string symbol, const long magic, CTrade *trade, C
    m_tp1R       = tp1R;
    m_useTrail   = useTrail;
    m_trailATR   = trailATR;
+   m_trailStep  = MathMax(0, trailStepPoints) * SymbolInfoDouble(symbol, SYMBOL_POINT);
   }
 
 //+------------------------------------------------------------------+
@@ -97,7 +101,7 @@ string CTradeManager::Describe(void) const
   {
    const string be = m_useBE ? DoubleToString(m_beAtR, 1) + "R" : "OFF";
    const string pc = m_usePartial ? DoubleToString(m_partialPct, 0) + "%@" + DoubleToString(m_tp1R, 1) + "R" : "OFF";
-   const string tr = m_useTrail ? "ATRx" + DoubleToString(m_trailATR, 1) : "OFF";
+   const string tr = m_useTrail ? "ATRx" + DoubleToString(m_trailATR, 1) + " step " + DoubleToString(m_trailStep, 2) : "OFF";
    return be + " | " + pc + " | " + tr;
   }
 
@@ -216,7 +220,12 @@ void CTradeManager::Manage(const ulong ticket)
          const double target = isBuy ? price - m_trailATR * atr : price + m_trailATR * atr;
          if(PositionSelectByTicket(ticket))
             sl = PositionGetDouble(POSITION_SL);
-         MoveSL(ticket, isBuy, target, sl, tp);
+         // Modify only when the SL improves by at least the step, so the broker
+         // is not flooded with a modify request on every tick.
+         const bool enough = (sl <= 0.0) ||
+                             (isBuy ? target - sl >= m_trailStep : sl - target >= m_trailStep);
+         if(enough)
+            MoveSL(ticket, isBuy, target, sl, tp);
         }
      }
   }
