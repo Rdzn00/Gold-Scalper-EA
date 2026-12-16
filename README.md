@@ -51,7 +51,7 @@
 ## 📍 Kita kat mana sekarang?
 
 ```
-[■■□□□□□□□□]  Fasa 0 — Persediaan
+[■■■□□□□□□□]  Fasa 0 — Persediaan (hampir siap)
 ```
 
 | Fasa | Apa | Status |
@@ -66,11 +66,11 @@ Pelan terperinci & senarai semak: **[`docs/PLAN.md`](docs/PLAN.md)**
 
 ### ✅ Tugas aku seterusnya
 - [x] Buat repo GitHub
-- [ ] Ikut panduan pagi: **[`docs/fasa0-panduan.md`](docs/fasa0-panduan.md)** (clone → deploy → compile → GS_BrokerInfo)
-- [ ] Jawab 14 soalan terbuka dalam [`docs/PLAN.md` §0.3](docs/PLAN.md#03-soalan-terbuka--perlu-jawapan-pemilik)
-- [ ] Hidupkan Remote Control di laptop (app desktop Claude → Settings → Claude Code → Remote Control)
-- [ ] Login MT5 akaun **demo JustMarkets**, download sejarah XAUUSD.m dari 2022
-- [ ] Masukkan MetaQuotes ID phone dalam MT5 (Tools → Options → Notifications)
+- [x] Ikut panduan: **[`docs/fasa0-panduan.md`](docs/fasa0-panduan.md)** (clone → deploy → compile → GS_BrokerInfo) — CLEAN ✓
+- [x] Login MT5 akaun **demo JustMarkets $2,000**, download sejarah XAUUSD.m
+- [x] Notifikasi phone (MetaQuotes ID) diuji
+- [ ] **Jawab 13 soalan terbuka** dalam [`docs/PLAN.md` §0.3](docs/PLAN.md#03-soalan-terbuka--perlu-jawapan-pemilik) ← satu-satunya penghalang Fasa 1
+- [ ] *(Pilihan)* Remote Control supaya Claude boleh compile sendiri
 
 ---
 

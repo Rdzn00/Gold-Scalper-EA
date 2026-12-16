@@ -84,7 +84,9 @@ Cadangan Claude ditanda **(cadangan)** — pemilik boleh setuju atau ubah.
 
 ### 0.4 Selesai Fasa 0 bila
 - [x] Repo wujud (`Rdzn00/Gold-Scalper-EA`) & Claude boleh push
-- [ ] Remote Control jalan, Claude boleh compile fail ujian "hello world"
+- [x] `deploy.sh` + `compile.sh` jalan di laptop pemilik → CLEAN ✓ (Remote Control: pilihan, belum disambung)
+- [x] Akaun demo $2,000 → kiraan lot disahkan (risiko 1% = $20, SL $5 → lot 0.04)
+- [x] Sejarah M5 dimuat turun · notifikasi phone diuji
 - [x] Spesifikasi simbol & GMT offset direkod dalam `docs/broker_info.txt` (output GS_BrokerInfo, 2026-12-16)
 - [ ] Soalan 0.3 dijawab & SPEC.md dikemas kini
 
@@ -187,3 +189,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-13 | `deploy.sh`, `compile.sh` (diuji dengan MT5 palsu) dan skrip `GS_BrokerInfo` siap. Belum compile dengan MetaEditor sebenar. |
 | 2026-12-16 | Broker: JustMarkets, simbol `XAUUSD.m` (ganti `XAUUSD.vxc`). Akaun demo Standard $100 — terlalu kecil untuk risiko 2% dengan SL emas biasa; pemilik pilih: demo cent / naikkan baki demo. |
 | 2026-12-16 | **Keputusan:** akaun ujian = demo Standard USD baru, baki $2,000 (risiko 1% = $20 → SL $5–8 muat lot 0.02–0.04). |
+| 2026-12-16 | Fasa 0 teknikal siap: compile CLEAN di laptop (Raye Linux + Wine), lot 0.04 disahkan pada baki $2,000, sejarah M5 & notifikasi phone OK. Tinggal soalan §0.3. |
