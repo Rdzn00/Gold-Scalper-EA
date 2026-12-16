@@ -51,7 +51,7 @@
 ## 📍 Kita kat mana sekarang?
 
 ```
-[■■■□□□□□□□]  Fasa 0 ✅ siap → Fasa 1 — uji demo (compile CLEAN, SelfTest 35/35)
+[■■■□□□□□□□]  Fasa 0 ✅ siap → Fasa 1 — uji demo (compile CLEAN, SelfTest 35/35, panel v4)
 ```
 
 | Fasa | Apa | Status |
@@ -158,7 +158,7 @@ gold-scalper-ea/
 │   ├── PLAN.md            ← pelan fasa + soalan terbuka
 │   ├── fasa0-panduan.md   ← langkah persediaan laptop & MT5
 │   ├── fasa1-uji.md       ← cara uji Fasa 1 (EA, panel, Gatekeeper)
-│   ├── panel-v2/          ← spesifikasi panel v2, cara pasang font & uji
+│   ├── panel-v2/          ← panel v4 (kompak + laci order): spec, pasang font & uji
 │   ├── mockups/           ← gambar rupa EA + sumber HTML
 │   └── backtest-results.md  (Fasa 3)
 ├── scripts/
