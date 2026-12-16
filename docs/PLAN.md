@@ -197,3 +197,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-16 | 14/14 soalan dijawab → SPEC dikemas kini. **Fasa 0 SIAP.** Nota: #8 (butang manual tak disekat semasa kunci) dipilih pemilik walaupun melemahkan perlindungan trade emosi; jurnal akan rekod trade yang diambil walaupun ada amaran. |
 | 2026-12-16 | Fasa 1: semua modul + EA v1.00 + `GS_SelfTest` ditulis di `claude/fasa1`. Mod default kekal ALERT_ONLY; butang manual hantar order dengan SL wajib + had keras 2%/MaxLot. |
 | 2026-12-16 | Fasa 1 compile CLEAN di laptop; `GS_SelfTest` 31 PASS, 0 FAIL (lot, DST, offset, kill zone). |
+| 2026-12-16 | Ujian awal Fasa 1 lulus: panel & lot betul di demo (SELL 0.02, SL/TP ada); tester visual (input TEST tester-only) — BE/partial/trail berfungsi menurut pemilik. Pembetulan: harga dikira semula selepas pengesahan, MessageBox & klik butang tak jalan di tester (guna input TEST), teks "Label" kosong, Max consecutive losses 0 = OFF. |
