@@ -86,17 +86,20 @@ Trade yang kau buka sendiri dari MT5 (bukan butang EA) juga direkod, dengan laju
 
 ---
 
-## Langkah 5 — Trade Manager (BE, partial, trailing)
+## Langkah 5 — Trade Manager (BE, partial, trailing) dalam Strategy Tester
 
-Paling mudah uji dalam **Strategy Tester** (tak perlu tunggu pasaran):
-1. View → Strategy Tester. Expert: GoldScalperEA. Simbol XAUUSD.m, M5, mod **Every tick based on real ticks**, **Visual mode** ✓.
-2. Dalam visual mode, tekan butang BUY/SELL pada panel.
-3. Tengok:
-   - Harga capai **+1R** → SL pindah ke harga entry (BE). Separuh lot ditutup (partial 50%).
+Dalam tester visual, MT5 **tak hantar klik butang** ke EA. Jadi untuk uji, guna input khas tester:
+
+1. View → Strategy Tester. Expert: GoldScalper\GoldScalperEA. XAUUSD.m, M5, tarikh contoh 2026.12.01–2026.12.15, **Every tick based on real ticks**, deposit 2000, **Visual mode** ✓.
+2. Tab **Inputs** → kumpulan *Strategy Tester only*: `InpTestEntries = true` (biar `InpTestEveryBars = 6`).
+3. Start. EA cuba buka trade **TEST** setiap 6 bar (30 min), arah **bergilir BUY/SELL**, satu trade pada satu masa, dan **hanya bila Gatekeeper lulus** (dalam kill zone).
+   - Ini **bukan strategi**. Untung/rugi di sini tiada makna. Tujuannya cuma uji mekanisme.
+   - Input ni **diabaikan** di chart sebenar (hanya jalan dalam tester).
+4. Tengok:
+   - Harga capai **+1R** → SL pindah ke entry (BE), separuh lot ditutup (partial 50%).
    - Selepas itu SL ikut harga sejauh 1.5 × ATR (trailing). SL **tak pernah** bergerak ke belakang.
-4. Jurnal: baris `PARTIAL` kemudian `CLOSE`. Kalau tutup di BE, nota `(BE aktif)` dan **tak** dikira rugi berturut.
-
----
+   - Selepas 2 rugi berturut / 3 trade sehari → panel **Kunci harian**, tiada trade TEST lagi hari tu. Esoknya sambung.
+5. Lepas habis: tab **Graph / Backtest / Journal** dalam tester. Jurnal CSV tester ada dalam folder agent tester (`Tester/Agent-*/MQL5/Files/GoldScalper/`), bukan folder biasa.
 
 ## Langkah 6 — Kunci Gatekeeper (paling penting)
 

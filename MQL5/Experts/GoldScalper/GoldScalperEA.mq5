@@ -75,6 +75,10 @@ input int               InpPanelX            = 10;     // Panel X (px)
 input int               InpPanelY            = 25;     // Panel Y (px)
 input bool              InpNotifyLock        = true;   // Alert + phone notification when Gatekeeper locks
 
+input group "Strategy Tester only (mechanics test, NOT a strategy)"
+input bool              InpTestEntries       = false;  // Tester: open test trades automatically (ignored live)
+input int               InpTestEveryBars     = 6;      // Tester: try an entry every N bars (alternates BUY/SELL)
+
 //--- Modules ----------------------------------------------------------
 CTrade        g_trade;
 CSessions     g_sessions;
@@ -95,6 +99,8 @@ int OnInit()
       Alert("GoldScalper: AUTO mode is not allowed on a REAL account (CLAUDE.md rule 4).");
       return INIT_PARAMETERS_INCORRECT;
      }
+   if(InpTestEntries && !MQLInfoInteger(MQL_TESTER))
+      Print("GoldScalper: InpTestEntries works only in the Strategy Tester - ignored here.");
    if(_Period != PERIOD_M5)
       PrintFormat("GoldScalper: chart is %s; the toolkit is designed for M5.", EnumToString(_Period));
 
@@ -151,6 +157,37 @@ void OnTick()
    g_tm.OnTick();
    if(MQLInfoInteger(MQL_TESTER) && MQLInfoInteger(MQL_VISUAL_MODE))
       PollTesterButtons();
+   if(InpTestEntries && MQLInfoInteger(MQL_TESTER))
+      TesterAutoEntry();
+  }
+
+//+------------------------------------------------------------------+
+//| Tester-only mechanics test: no strategy, direction alternates.  |
+//| Exercises lot sizing, SL/TP, BE/partial/trail, journal and the   |
+//| Gatekeeper (blocked entries are skipped, so locks can be seen).  |
+//+------------------------------------------------------------------+
+void TesterAutoEntry()
+  {
+   static datetime lastBar = 0;
+   static int      bars    = 0;
+   static bool     nextBuy = true;
+   const datetime bar = iTime(_Symbol, _Period, 0);
+   if(bar == lastBar)
+      return;
+   lastBar = bar;
+   if(++bars < MathMax(1, InpTestEveryBars))
+      return;
+   bars = 0;
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+      if(PositionGetTicket(i) > 0 && PositionGetString(POSITION_SYMBOL) == _Symbol &&
+         PositionGetInteger(POSITION_MAGIC) == InpMagic)
+         return;   // one test trade at a time
+   g_gate.Refresh();
+   if(!g_gate.CanEnter())
+      return;   // respect the Gatekeeper so locks can be observed
+   ManualTrade(nextBuy, "TEST");
+   nextBuy = !nextBuy;
+   RefreshAll();
   }
 
 //+------------------------------------------------------------------+
@@ -361,7 +398,7 @@ bool SendMarket(const bool isBuy, const double lot, const double sl, const doubl
 //+------------------------------------------------------------------+
 //| Manual BUY / SELL button.                                        |
 //+------------------------------------------------------------------+
-void ManualTrade(const bool isBuy)
+void ManualTrade(const bool isBuy, const string source = "MANUAL")
   {
    g_gate.Refresh();
    const string dir = isBuy ? "BUY" : "SELL";
@@ -385,7 +422,7 @@ void ManualTrade(const bool isBuy)
       GsJournalRow skip;
       CJournal::Reset(skip);
       skip.event = "SKIP";
-      skip.source = "MANUAL";
+      skip.source = source;
       skip.direction = dir;
       skip.price = entry;
       skip.sl = sl;
@@ -419,7 +456,7 @@ void ManualTrade(const bool isBuy)
          GsJournalRow skip;
          CJournal::Reset(skip);
          skip.event = "SKIP";
-         skip.source = "MANUAL";
+         skip.source = source;
          skip.direction = dir;
          skip.lot = lr.lot;
          skip.price = entry;
@@ -452,7 +489,7 @@ void ManualTrade(const bool isBuy)
       GsJournalRow skip;
       CJournal::Reset(skip);
       skip.event = "SKIP";
-      skip.source = "MANUAL";
+      skip.source = source;
       skip.direction = dir;
       skip.lot = lr.lot;
       skip.price = entryNow;
@@ -466,7 +503,7 @@ void ManualTrade(const bool isBuy)
       return;
      }
    const double tpNow = isBuy ? entryNow + InpRR * distNow : entryNow - InpRR * distNow;
-   SendMarket(isBuy, lr.lot, sl, tpNow, "MANUAL", gkOk, failed, how);
+   SendMarket(isBuy, lr.lot, sl, tpNow, source, gkOk, failed, how);
   }
 
 //+------------------------------------------------------------------+
