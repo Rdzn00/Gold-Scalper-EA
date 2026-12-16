@@ -1,0 +1,5 @@
+datetime_gmt,currency,impact,title
+# Fill this file with the script GS_NewsToCsv (Navigator > Scripts > GoldScalper).
+# One line per event, time in GMT:  2026.12.18 13:30,USD,High,Retail Sales m/m
+# Lines starting with # are ignored. The EA reads this file only in the Strategy Tester
+# (live charts use the MT5 economic calendar).

@@ -14,6 +14,9 @@
 #property version     "1.00"
 #property description "Gold Scalper Toolkit - Phase 1 (manual trading with discipline)."
 #property strict
+#property icon       "\\Images\\GoldScalper\\GoldScalper.ico"
+// The tester has no economic calendar: news comes from this file (SPEC §7).
+#property tester_file "GoldScalper\\news.csv"
 
 #include <Trade/Trade.mqh>
 #include <GoldScalper/Common.mqh>
@@ -51,6 +54,11 @@ input double            InpDailyLossPct      = 3.0;    // Daily loss limit (% of
 input double            InpDailyTargetMoney  = 0.0;    // Daily target in money (0 = OFF)
 input int               InpMaxSpreadPoints   = 35;     // Max spread (points)
 input bool              InpOnlyKillZone      = true;   // Entries only inside kill zones
+
+input group "News filter (USD, high impact)"
+input bool              InpUseNews           = true;   // Block entries around high-impact USD news
+input int               InpNewsBeforeMin     = 30;     // Minutes before the news
+input int               InpNewsAfterMin      = 30;     // Minutes after the news
 
 input group "Trade manager"
 input bool              InpUseBE             = true;   // Move SL to breakeven
@@ -93,6 +101,7 @@ CSessions     g_sessions;
 CLevels       g_levels;
 CRisk         g_risk;
 CJournal      g_journal;
+CNewsFilter   g_news;
 CGatekeeper   g_gate;
 CTradeManager g_tm;
 CPanel        g_panel;
@@ -136,6 +145,13 @@ int OnInit()
    g_journal.Init("GoldScalper\\journal.csv", _Digits);
    g_gate.Init(_Symbol, GetPointer(g_sessions), InpMaxTradesPerDay, InpMaxConsecLosses,
                InpDailyLossPct, InpDailyTargetMoney, InpMaxSpreadPoints, InpOnlyKillZone);
+   g_news.Init(GetPointer(g_sessions), InpUseNews, "USD", InpNewsBeforeMin, InpNewsAfterMin, "GoldScalper\\news.csv");
+   g_gate.SetNews(GetPointer(g_news));
+   g_news.Refresh(TimeCurrent());
+   if(InpUseNews)
+      PrintFormat("GoldScalper news: %s, %d high-impact USD event(s) loaded%s",
+                  g_news.Source() == GS_NEWS_CALENDAR ? "MT5 calendar" : (g_news.Source() == GS_NEWS_CSV ? "news.csv" : "no data"),
+                  g_news.Count(), g_news.LastError() != "" ? " - " + g_news.LastError() : "");
    g_tm.Init(_Symbol, InpMagic, GetPointer(g_trade), GetPointer(g_levels),
              InpUseBE, InpBE_AtR, InpUsePartial, InpPartialPct, InpTP1_R, InpUseTrail, InpTrailATR,
              InpTrailStepPoints);
@@ -293,6 +309,44 @@ string PanelMoney(const double v)
    return ccy == "USD" ? sign + "$" + m : sign + m + " " + ccy;
   }
 
+//+------------------------------------------------------------------+
+//| Footer news text: "News now · NFP", "News 21:30 · Retail Sales"  |
+//| (yellow within 2 hours), "No USD news ahead", "News: no data".    |
+//+------------------------------------------------------------------+
+string PanelNewsLine(const datetime now, const bool black, const GsNewsEvent &cur, const bool hasNext,
+                     const GsNewsEvent &next, bool &warn)
+  {
+   warn = false;
+   if(!InpUseNews)
+      return "News filter off";
+   if(!g_news.HasData())
+      return "News: no data";
+   const string dot = PanelDot();
+   if(black)
+     {
+      warn = true;
+      return "News now" + dot + PanelShort(cur.title, 18);
+     }
+   if(!hasNext)
+      return "No USD news ahead";
+   warn = next.time - now <= 2 * 3600;
+   string when = PanelHHMM(PanelDisplayTime(next.time));
+   if(next.time - now >= 24 * 3600)
+     {
+      static string wd[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+      MqlDateTime t;
+      TimeToStruct(PanelDisplayTime(next.time), t);
+      when = wd[t.day_of_week] + " " + when;
+     }
+   return "News " + when + dot + PanelShort(next.title, 16);
+  }
+
+// Cut a title to n characters with an ellipsis.
+string PanelShort(const string s, const int n)
+  {
+   return StringLen(s) <= n ? s : StringSubstr(s, 0, n - 1) + ShortToString(0x2026);
+  }
+
 // Whole money units for the compact card: 2030.54 -> "$2,031".
 string PanelMoneyShort(const double v)
   {
@@ -441,7 +495,23 @@ void RefreshAll(const bool force = false)
    d.cell[1].label = "Spread";
    d.cell[1].value = IntegerToString(spread) + "/" + IntegerToString(InpMaxSpreadPoints);
    d.cell[2].label = "News";
-   d.cell[2].value = "Phase 2";
+   GsNewsEvent nwsNow, nwsNext;
+   nwsNow.time = 0;
+   nwsNow.title = "";
+   nwsNext.time = 0;
+   nwsNext.title = "";
+   const bool nwsBlack = InpUseNews && g_news.HasData() && g_news.Blackout(now, nwsNow);
+   const bool nwsHasNext = InpUseNews && g_news.HasData() && g_news.Next(now, nwsNext);
+   if(!InpUseNews)
+      d.cell[2].value = "Off";
+   else if(!g_news.HasData())
+      d.cell[2].value = "No data";
+   else if(nwsBlack)
+      d.cell[2].value = "to " + PanelHHMM(PanelDisplayTime(nwsNow.time + (datetime)(InpNewsAfterMin * 60)));
+   else if(nwsHasNext && nwsNext.time - now < 24 * 3600)
+      d.cell[2].value = PanelHHMM(PanelDisplayTime(nwsNext.time));
+   else
+      d.cell[2].value = "Clear";
    d.cell[3].label = "Trades";
    d.cell[3].value = IntegerToString(st.trades) + "/" + IntegerToString(g_gate.MaxTrades());
    d.cell[4].label = "Streak";
@@ -499,7 +569,8 @@ void RefreshAll(const bool force = false)
       if(d.cell[0].state == GS_CHECK_FAIL)
          reason = "Outside kill zone" + (kz.name != "" && !kz.active ? dot + kz.name + " opens " + PanelHHMM(kz.at) : "");
       else if(d.cell[2].state == GS_CHECK_FAIL)
-         reason = "USD news blackout";
+         reason = "USD news" + (nwsBlack ? dot + "blocked until " +
+                  PanelHHMM(PanelDisplayTime(nwsNow.time + (datetime)(InpNewsAfterMin * 60))) : " blackout");
       else if(d.cell[1].state == GS_CHECK_FAIL)
          reason = "Spread too wide" + dot + d.cell[1].value + " pt";
       else if(d.cell[3].state == GS_CHECK_FAIL)
@@ -588,7 +659,7 @@ void RefreshAll(const bool force = false)
    d.lossText  = PanelMoneyShort(lossMoney) + "/" + DoubleToString(MathRound(lossLimit), 0);
    d.lossFrac  = lossLimit > 0.0 ? lossMoney / lossLimit : 0.0;
 
-   //--- Footer: kill zone (left), news (right; NewsFilter arrives in Phase 2)
+   //--- Footer: kill zone (left), news (right)
    if(state == GS_PS_LOCKED)
      {
       PanelKz nk;
@@ -596,6 +667,7 @@ void RefreshAll(const bool force = false)
       PanelKillZone(resumeAt, nk);
       d.footLeft  = nk.name == "" ? "Next session -" : "Next session " + PanelHHMM(nk.at);
       d.footRight = "Review journal first";
+      d.footRightWarn = false;
      }
    else
      {
@@ -605,9 +677,10 @@ void RefreshAll(const bool force = false)
          d.footLeft = kz.name + " session" + dot + "closes " + PanelHHMM(kz.at);
       else
          d.footLeft = kz.name + " session " + PanelWhen(kz);
-      d.footRight = "News: Phase 2";
+      bool warn = false;
+      d.footRight = PanelNewsLine(now, nwsBlack, nwsNow, nwsHasNext, nwsNext, warn);
+      d.footRightWarn = warn;
      }
-   d.footRightWarn = false;
 
    g_panel.Update(d, force);
   }

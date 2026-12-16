@@ -50,6 +50,14 @@ for kind in Experts Indicators Include Scripts; do
   done < <(find "$dir" -type f \( -name '*.mq5' -o -name '*.mqh' \) -print0)
 done
 
+# Images (EA icon): MQL5/Images/GoldScalper/*.ico
+img_dir="$SRC/Images/GoldScalper"
+if [[ -d "$img_dir" ]]; then
+  while IFS= read -r -d '' f; do
+    copy_file "$f" "$DST/Images/GoldScalper/${f#"$img_dir/"}"
+  done < <(find "$img_dir" -type f -name '*.ico' -print0)
+fi
+
 # news.csv: seed it once, never overwrite the owner's edited copy.
 news_src="$SRC/Files/GoldScalper/news.csv"
 news_dst="$DST/Files/GoldScalper/news.csv"

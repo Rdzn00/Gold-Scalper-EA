@@ -39,12 +39,18 @@ public:
 
    int               OffsetHours(const datetime server) const;
    datetime          ToGMT(const datetime server) const;
+   datetime          FromGMT(const datetime gmt) const;              // GMT -> server time
+   //--- Server time of `gmtMinute` (minutes of the GMT day) on the GMT
+   //    date that falls in the middle of the server day `serverDay`.
+   datetime          ServerAt(const datetime serverDay, const int gmtMinute) const;
    datetime          DayStart(const datetime server) const; // 00:00 server time
    bool              InAsia(const datetime server) const;
    bool              InLondonKZ(const datetime server) const;
    bool              InNewYorkKZ(const datetime server) const;
    bool              InKillZone(const datetime server, string &name) const;
-   //--- Kill zone bounds, minutes of the GMT day (for display).
+   //--- Session bounds, minutes of the GMT day.
+   int               AsiaStartMin(void) const   { return m_asiaStart; }
+   int               AsiaEndMin(void) const     { return m_asiaEnd; }
    int               LondonStartMin(void) const { return m_lonStart; }
    int               LondonEndMin(void) const   { return m_lonEnd; }
    int               NYStartMin(void) const     { return m_nyStart; }
@@ -158,6 +164,21 @@ int CSessions::OffsetHours(const datetime server) const
 datetime CSessions::ToGMT(const datetime server) const
   {
    return server - (datetime)(OffsetHours(server) * 3600);
+  }
+
+//+------------------------------------------------------------------+
+datetime CSessions::FromGMT(const datetime gmt) const
+  {
+   const int off = m_winterOffset + ((m_autoDst && IsUsDst(gmt)) ? 1 : 0);
+   return gmt + (datetime)(off * 3600);
+  }
+
+//+------------------------------------------------------------------+
+datetime CSessions::ServerAt(const datetime serverDay, const int gmtMinute) const
+  {
+   const long mid = (long)ToGMT(DayStart(serverDay) + 12 * 3600);
+   const datetime gmtDay = (datetime)(mid - mid % 86400);
+   return FromGMT(gmtDay + (datetime)(gmtMinute * 60));
   }
 
 //+------------------------------------------------------------------+

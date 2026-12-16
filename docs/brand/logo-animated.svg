@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 120 120" role="img" aria-label="Gold Scalper logo, animated">
+  <title>Gold Scalper</title>
+  <defs>
+    <clipPath id="gs-shield">
+      <path d="M60 8 L102 22 V56 C102 83 84 100 60 112 C36 100 18 83 18 56 V22 Z"/>
+    </clipPath>
+    <linearGradient id="gs-shine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFF4D6" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#FFF4D6" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFF4D6" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: gs-draw var(--d) cubic-bezier(.6,0,.2,1) var(--t) forwards; }
+    .shield { fill: #0B0F15; fill-opacity: 0; animation: gs-draw .9s cubic-bezier(.6,0,.2,1) 0s forwards, gs-fill .4s ease-out .6s forwards; }
+    .candle { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); animation: gs-rise .45s cubic-bezier(.2,1.4,.4,1) 1.35s forwards; }
+    .shine { transform: translateX(-90px) skewX(-20deg); animation: gs-shine 1.1s ease-in-out 2s infinite; animation-delay: 2s; }
+    @keyframes gs-draw { to { stroke-dashoffset: 0; } }
+    @keyframes gs-fill { to { fill-opacity: 1; } }
+    @keyframes gs-rise { to { opacity: 1; transform: scaleY(1); } }
+    @keyframes gs-shine { 0% { transform: translateX(-90px) skewX(-20deg); } 60%, 100% { transform: translateX(140px) skewX(-20deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .draw, .shield { stroke-dashoffset: 0; fill-opacity: 1; animation: none; }
+      .candle { opacity: 1; transform: none; animation: none; }
+      .shine { display: none; }
+    }
+  </style>
+  <path class="shield draw" pathLength="1" d="M60 8 L102 22 V56 C102 83 84 100 60 112 C36 100 18 83 18 56 V22 Z" stroke="#E0B44C" stroke-width="6" stroke-linejoin="round"/>
+  <path class="draw" style="--d:.7s;--t:.6s" pathLength="1" d="M78.4 39.6 A26 26 0 1 0 86 58" fill="none" stroke="#E0B44C" stroke-width="9" stroke-linecap="round"/>
+  <path class="draw" style="--d:.3s;--t:1.15s" pathLength="1" d="M86 58 H70" fill="none" stroke="#E0B44C" stroke-width="9" stroke-linecap="round"/>
+  <g class="candle">
+    <path d="M64 42 V74" stroke="#F3CF77" stroke-width="3" stroke-linecap="round"/>
+    <rect x="58.5" y="50" width="11" height="15" rx="2" fill="#F3CF77"/>
+  </g>
+  <g clip-path="url(#gs-shield)">
+    <rect class="shine" x="0" y="0" width="34" height="120" fill="url(#gs-shine)"/>
+  </g>
+</svg>
