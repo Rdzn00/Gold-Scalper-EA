@@ -1,7 +1,7 @@
 # PELAN PROJEK — Gold Scalper Toolkit (Beta)
 
 > Dokumen kerja. Rujuk `SPEC.md` untuk peraturan penuh, `CLAUDE.md` untuk peraturan kod.
-> Status: **Fasa 0 SIAP** → sedia mula Fasa 1.
+> Status: **Fasa 1 — kod ditulis** (branch `claude/fasa1`), tunggu compile & uji di laptop. Panduan: [`fasa1-uji.md`](fasa1-uji.md).
 
 ---
 
@@ -103,19 +103,21 @@ Matlamat: EA boleh dipasang di chart, tunjuk panel, butang BUY/SELL manual denga
 |---|---|---|---|
 | 1.1 ✅ | `scripts/compile.sh` | Compile semua `.mq5`, cetak ringkasan error/warning dari log | Compile fail kosong → "0 error, 0 warning" |
 | 1.2 ✅ | `scripts/deploy.sh` | Salin source repo → folder MQL5 | Fail muncul dalam Navigator MT5 |
-| 1.3 | `Sessions.mqh` | GMT↔server, kill zone, range Asia, "hari" | Skrip ujian cetak masa untuk beberapa tarikh (termasuk tarikh DST) |
-| 1.4 | `Risk.mqh` | Kira lot ikut tick value/size/step, bundar ke bawah, had keras 2%, `MaxLot`, skip jika < lot min | Skrip ujian: bandingkan dengan kiraan tangan untuk 5 kes (SL kecil, besar, baki kecil, dll.) |
-| 1.5 | `Journal.mqh` | CSV setiap trade: masa, arah, entry, SL, TP, lot, R, hasil, setup, status Gatekeeper, sesi | Buka trade demo → semak baris CSV |
-| 1.6 | `Gatekeeper.mqh` | Maks trade, rugi berturut, had rugi harian, sasaran harian, spread, kill zone. Kunci simpan dalam `GlobalVariable` | Paksa keadaan (ubah input kecil) → pastikan kunci; restart MT5 → kunci kekal |
-| 1.7 | `TradeManager.mqh` | BE di 1R, partial 50% di TP1, trailing ATR. Semua boleh OFF | Strategy Tester visual + demo |
-| 1.8 | `Panel.mqh` | Susun atur ikut mockup: Trade Manager → Gatekeeper → Hari ini. Checklist ✓/✕, "BOLEH MASUK / JANGAN MASUK", butang BUY/SELL | Tengok di chart demo |
-| 1.9 | `GoldScalperEA.mq5` | EA nipis gabung semua; `Mode` default `ALERT_ONLY`; tiada SL = tiada order | Compile bersih + uji end-to-end di demo |
+| 1.3 ✅ | `Sessions.mqh` | GMT↔server, kill zone, range Asia, "hari" | Skrip ujian cetak masa untuk beberapa tarikh (termasuk tarikh DST) |
+| 1.4 ✅ | `Risk.mqh` | Kira lot ikut tick value/size/step, bundar ke bawah, had keras 2%, `MaxLot`, skip jika < lot min | Skrip ujian: bandingkan dengan kiraan tangan untuk 5 kes (SL kecil, besar, baki kecil, dll.) |
+| 1.5 📝 | `Journal.mqh` | CSV setiap trade: masa, arah, entry, SL, TP, lot, R, hasil, setup, status Gatekeeper, sesi | Buka trade demo → semak baris CSV |
+| 1.6 📝 | `Gatekeeper.mqh` | Maks trade, rugi berturut, had rugi harian, sasaran harian, spread, kill zone. Kunci simpan dalam `GlobalVariable` | Paksa keadaan (ubah input kecil) → pastikan kunci; restart MT5 → kunci kekal |
+| 1.7 📝 | `TradeManager.mqh` | BE di 1R, partial 50% di TP1, trailing ATR. Semua boleh OFF | Strategy Tester visual + demo |
+| 1.8 📝 | `Panel.mqh` | Susun atur ikut mockup: Trade Manager → Gatekeeper → Hari ini. Checklist ✓/✕, "BOLEH MASUK / JANGAN MASUK", butang BUY/SELL | Tengok di chart demo |
+| 1.9 📝 | `GoldScalperEA.mq5` | EA nipis gabung semua; `Mode` default `ALERT_ONLY`; tiada SL = tiada order | Compile bersih + uji end-to-end di demo |
+
+> 📝 = kod ditulis, belum compile di MetaEditor. Skrip `GS_SelfTest.mq5` uji 1.3 & 1.4.
 
 ### Selesai Fasa 1 bila
-- [ ] Compile 0 error, 0 warning
+- [x] Compile 0 error, 0 warning (laptop, 2026-12-16)
 - [ ] 10+ trade manual di demo: lot tepat, SL sentiasa ada, jurnal lengkap
 - [ ] Gatekeeper terbukti kunci (rugi berturut & rugi harian) dan kekal selepas restart
-- [ ] Panduan uji dalam BM ditulis dalam `docs/fasa1-uji.md`
+- [x] Panduan uji dalam BM ditulis dalam `docs/fasa1-uji.md`
 
 ---
 
@@ -193,3 +195,8 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-16 | **Keputusan:** akaun ujian = demo Standard USD baru, baki $2,000 (risiko 1% = $20 → SL $5–8 muat lot 0.02–0.04). |
 | 2026-12-16 | Fasa 0 teknikal siap: compile CLEAN di laptop (Raye Linux + Wine), lot 0.04 disahkan pada baki $2,000, sejarah M5 & notifikasi phone OK. Tinggal soalan §0.3. |
 | 2026-12-16 | 14/14 soalan dijawab → SPEC dikemas kini. **Fasa 0 SIAP.** Nota: #8 (butang manual tak disekat semasa kunci) dipilih pemilik walaupun melemahkan perlindungan trade emosi; jurnal akan rekod trade yang diambil walaupun ada amaran. |
+| 2026-12-16 | Fasa 1: semua modul + EA v1.00 + `GS_SelfTest` ditulis di `claude/fasa1`. Mod default kekal ALERT_ONLY; butang manual hantar order dengan SL wajib + had keras 2%/MaxLot. |
+| 2026-12-16 | Fasa 1 compile CLEAN di laptop; `GS_SelfTest` 31 PASS, 0 FAIL (lot, DST, offset, kill zone). |
+| 2026-12-16 | Ujian awal Fasa 1 lulus: panel & lot betul di demo (SELL 0.02, SL/TP ada); tester visual (input TEST tester-only) — BE/partial/trail berfungsi menurut pemilik. Pembetulan: harga dikira semula selepas pengesahan, MessageBox & klik butang tak jalan di tester (guna input TEST), teks "Label" kosong, Max consecutive losses 0 = OFF. |
+| 2026-12-16 | Log tester disemak: trailing ubah SL setiap tick → tambah step trailing (default 50 pt). Peratus risiko kini peratus sebenar lot. **Keputusan pemilik:** SL terlalu dekat = tolak setup (SKIP), had = max(0.5×ATR, 3×spread), kedua-dua jadi input untuk dilaras dalam backtest Fasa 3. SelfTest kini 35 semakan. |
+| 2026-12-16 | Selepas pembetulan (trail step, risiko sebenar, had SL minimum): compile CLEAN, `GS_SelfTest` 35 PASS, 0 FAIL. |
