@@ -256,6 +256,7 @@ private:
    void              Txt(const int x, const int y, const string s, const int kind, const int px, const int weight,
                          const uint argb, const uint align = TA_LEFT | TA_TOP);
    int               TextW(const string s, const int kind, const int px, const int weight);
+   string            FitText(const string s, const int maxW, const int kind, const int px, const int weight);
    void              AddHit(const int x, const int y, const int w, const int h, const ENUM_GS_PANEL_ACTION a);
    void              Meter(const int x, const int y, const int w, const string label, const string value,
                            const double frac, const uint barClr, const uint valClr);
@@ -508,6 +509,25 @@ int CPanel::TextW(const string s, const int kind, const int px, const int weight
   }
 
 //+------------------------------------------------------------------+
+//| Cut `s` (with an ellipsis) until it fits maxW base px.           |
+//+------------------------------------------------------------------+
+string CPanel::FitText(const string s, const int maxW, const int kind, const int px, const int weight)
+  {
+   if(TextW(s, kind, px, weight) <= maxW)
+      return s;
+   const string ell = ShortToString(0x2026);
+   for(int n = StringLen(s) - 1; n > 0; n--)
+     {
+      string t = StringSubstr(s, 0, n);
+      StringTrimRight(t);
+      t += ell;
+      if(TextW(t, kind, px, weight) <= maxW)
+         return t;
+     }
+   return "";
+  }
+
+//+------------------------------------------------------------------+
 void CPanel::AddHit(const int x, const int y, const int w, const int h, const ENUM_GS_PANEL_ACTION a)
   {
    if(m_hitN >= GS_MAX_HITS)
@@ -713,9 +733,11 @@ void CPanel::DrawCard(const GsPanelData &d)
    Meter(x0 + 2 * (sW + 8), y, sW, "Loss", d.lossText, d.lossFrac, Argb(GS_RGB_FAIL),
          d.lossFrac >= 1.0 ? Argb(0xFCA5A5) : cText2);
 
-   //--- Footer
+   //--- Footer: the right text (news) is cut to the room the left one leaves.
    Txt(x0, 291, d.footLeft, 0, 11, FW_NORMAL, Argb(0x9DBDF5));
-   Txt(xR, 291, d.footRight, 0, 11, FW_NORMAL, d.footRightWarn ? Argb(0xFCD34D) : cLabel, TA_RIGHT | TA_TOP);
+   const int room = cw - TextW(d.footLeft, 0, 11, FW_NORMAL) - 12;
+   Txt(xR, 291, FitText(d.footRight, room, 0, 11, FW_NORMAL), 0, 11, FW_NORMAL,
+       d.footRightWarn ? Argb(0xFCD34D) : cLabel, TA_RIGHT | TA_TOP);
   }
 
 //+------------------------------------------------------------------+

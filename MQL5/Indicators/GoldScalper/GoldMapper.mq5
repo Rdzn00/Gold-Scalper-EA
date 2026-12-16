@@ -201,6 +201,8 @@ void Label(const string name, const datetime t, const double price, const string
    ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 7);
    ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
    ObjectSetInteger(0, name, OBJPROP_ANCHOR, anchor);
+   // Behind the chart, like the lines: the EA panel stays on top of it.
+   ObjectSetInteger(0, name, OBJPROP_BACK, true);
    ObjCommon(name, text);
   }
 
