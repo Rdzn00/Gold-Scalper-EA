@@ -410,7 +410,40 @@ void ManualTrade(const bool isBuy)
          return;
         }
      }
-   SendMarket(isBuy, lr.lot, sl, tp, "MANUAL", gkOk, failed, how);
+
+   // Price may have moved while the dialog was open: re-price against the same SL.
+   // Keep RR exact from the fresh price, and never send a lot larger than the risk now allows.
+   const double entryNow = isBuy ? SymbolInfoDouble(_Symbol, SYMBOL_ASK) : SymbolInfoDouble(_Symbol, SYMBOL_BID);
+   const double distNow  = isBuy ? entryNow - sl : sl - entryNow;
+   GsLotResult lrNow;
+   CRisk::ResetResult(lrNow);
+   string moved = "";
+   if(distNow <= 0.0)
+      moved = "harga dah lepas SL";
+   else if(!g_risk.CalcLot(distNow, lrNow) || lrNow.lot < lr.lot - 1e-9)
+      moved = StringFormat("harga bergerak (jarak SL %s -> %s), lot %.2f tak lagi muat risiko",
+                           DoubleToString(dist, _Digits), DoubleToString(distNow, _Digits), lr.lot);
+   if(moved != "")
+     {
+      Alert("GoldScalper: " + dir + " dibatalkan - " + moved + ". Tekan semula.");
+      GsJournalRow skip;
+      CJournal::Reset(skip);
+      skip.event = "SKIP";
+      skip.source = "MANUAL";
+      skip.direction = dir;
+      skip.lot = lr.lot;
+      skip.price = entryNow;
+      skip.sl = sl;
+      skip.tp = tp;
+      skip.gatekeeperOk = gkOk;
+      skip.gatekeeperFailed = failed;
+      skip.note = moved;
+      skip.mode = GsModeName(InpMode);
+      g_journal.Write(skip);
+      return;
+     }
+   const double tpNow = isBuy ? entryNow + InpRR * distNow : entryNow - InpRR * distNow;
+   SendMarket(isBuy, lr.lot, sl, tpNow, "MANUAL", gkOk, failed, how);
   }
 
 //+------------------------------------------------------------------+
