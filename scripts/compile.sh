@@ -12,7 +12,7 @@
 set -uo pipefail
 
 export WINEPREFIX="${WINEPREFIX:-$HOME/.mt5}"
-export WINEDEBUG="${WINEDEBUG:--all}"
+export WINEDEBUG="${WINEDEBUG:-fixme-all}"  # hide noisy fixme lines, keep real errors
 MT5_DIR="${MT5_DIR:-$WINEPREFIX/drive_c/Program Files/MetaTrader 5}"
 EDITOR_EXE="$MT5_DIR/MetaEditor64.exe"
 MQL5_DIR="$MT5_DIR/MQL5"
@@ -57,12 +57,23 @@ for src in "${targets[@]}"; do
   fi
   log="${src%.mq5}.log"
   rm -f "$log"
-  win_src="$(winepath -w "$src" 2>/dev/null)"
-  win_log="$(winepath -w "$log" 2>/dev/null)"
-  wine "$EDITOR_EXE" /compile:"$win_src" /log:"$win_log" >/dev/null 2>&1
+  # Same form as the documented command: run from the MT5 folder with a path
+  # relative to it (MQL5\...), and plain /log so MetaEditor writes X.log next to X.mq5.
+  win_rel="MQL5\\${rel//\//\\}"
+  out="$(cd "$MT5_DIR" && wine "$EDITOR_EXE" /compile:"$win_rel" /log 2>&1)"
 
   if [[ ! -f "$log" ]]; then
-    echo "✕ $rel — no log produced (MetaEditor did not run?)"; failed+=("$rel"); continue
+    echo "✕ $rel — no log produced"
+    echo "    command: (cd \"$MT5_DIR\" && wine MetaEditor64.exe /compile:\"$win_rel\" /log)"
+    if [[ -n "$out" ]]; then
+      echo "    wine output (last 15 lines):"
+      tail -15 <<<"$out" | sed 's/^/      /'
+    else
+      echo "    wine printed nothing."
+    fi
+    ex5="${src%.mq5}.ex5"
+    [[ -f "$ex5" ]] && echo "    note: $(basename "$ex5") exists, so the compile itself may have run."
+    failed+=("$rel"); continue
   fi
   text="$(read_log "$log")"
   result="$(grep -iE 'result:? *[0-9]+ errors?' <<<"$text" | tail -1)"
