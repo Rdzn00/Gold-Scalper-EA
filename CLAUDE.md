@@ -2,7 +2,7 @@
 
 ## Apa projek ni
 Toolkit MT5 untuk scalp **XAUUSD M5**. Broker: **JustMarkets**, simbol `XAUUSD.m` (akaun demo).
-Jenis akaun untuk ujian (cent atau standard + baki) belum diputuskan — lihat `docs/PLAN.md`.
+Akaun ujian: **demo Standard USD, baki $2,000** (0.01 lot = $1 per $1 gerak harga). Spesifikasi: `docs/broker_info.txt`.
 Matlamat: disiplin + strategi yang diuji, bukan "holy grail".
 Spesifikasi penuh: `SPEC.md`. Baca SPEC.md dulu sebelum tulis kod.
 

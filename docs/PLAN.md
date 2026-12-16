@@ -40,7 +40,7 @@ Peraturan emas: **satu fasa satu masa**. Fasa seterusnya tak mula selagi fasa se
 > - 0.01 lot = **$1 per $1 gerak harga**. Lot min/step 0.01. Stops level 0. Filling **FOK sahaja** (set dalam CTrade).
 > - Pasaran tutup **00:00–01:00 masa server** setiap hari. Swap mahal (−71/−84) → elak tahan semalaman.
 > - Sejarah M5 dalam terminal hanya dari 2026-11-09; server ada dari 2011 → perlu muat turun sebelum backtest.
-> - **Baki $100 → lot 0.00 untuk risiko 1% dengan SL $5 → semua trade di-skip.** Perlu keputusan jenis akaun.
+> - Baki $100 → lot 0.00 untuk risiko 1% dengan SL $5 → semua trade di-skip. **Diputuskan: demo baru Standard, baki $2,000.**
 >
 > Skrip: `MQL5/Scripts/GoldScalper/GS_BrokerInfo.mq5` (baca sahaja, tiada order). Cara jalankan: [`docs/fasa0-panduan.md`](fasa0-panduan.md).
 
@@ -185,4 +185,5 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-13 | Compile melalui Remote Control laptop pemilik (pilihan 2). Mula bila laptop on. |
 | 2026-12-13 | Repo GitHub `Rdzn00/Gold-Scalper-EA` disediakan: struktur folder cermin MQL5, README, SPEC, PLAN. |
 | 2026-12-13 | `deploy.sh`, `compile.sh` (diuji dengan MT5 palsu) dan skrip `GS_BrokerInfo` siap. Belum compile dengan MetaEditor sebenar. |
-| 2026-12-16 | Broker: JustMarkets, simbol `XAUUSD.m` (ganti `XAUUSD.vxc`). Akaun demo Standard $100 — terlalu kecil untuk risiko 2% dengan SL emas biasa; pemilik pilih: demo cent / naikkan baki demo. **BELUM DIPUTUSKAN.** |
+| 2026-12-16 | Broker: JustMarkets, simbol `XAUUSD.m` (ganti `XAUUSD.vxc`). Akaun demo Standard $100 — terlalu kecil untuk risiko 2% dengan SL emas biasa; pemilik pilih: demo cent / naikkan baki demo. |
+| 2026-12-16 | **Keputusan:** akaun ujian = demo Standard USD baru, baki $2,000 (risiko 1% = $20 → SL $5–8 muat lot 0.02–0.04). |
