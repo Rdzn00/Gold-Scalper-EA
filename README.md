@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🥇 Gold Scalper EA
+<img src="docs/brand/logo-animated.svg" width="140" alt="Gold Scalper logo">
+
+# Gold Scalper EA
 
 **Toolkit MT5 untuk scalp XAUUSD M5 — dengan disiplin, bukan nasib.**
 
@@ -159,6 +161,7 @@ gold-scalper-ea/
 │   ├── fasa0-panduan.md   ← langkah persediaan laptop & MT5
 │   ├── fasa1-uji.md       ← cara uji Fasa 1 (EA, panel, Gatekeeper)
 │   ├── panel-v2/          ← panel v4 (kompak + laci order): spec, pasang font & uji
+│   ├── brand/             ← logo D1: SVG, PNG, animasi (SVG + GIF)
 │   ├── mockups/           ← gambar rupa EA + sumber HTML
 │   └── backtest-results.md  (Fasa 3)
 ├── scripts/

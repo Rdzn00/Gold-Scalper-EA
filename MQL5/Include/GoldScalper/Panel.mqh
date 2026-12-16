@@ -13,6 +13,7 @@
 
 #include <Canvas/Canvas.mqh>
 #include <GoldScalper/Common.mqh>
+#include <GoldScalper/LogoData.mqh>
 
 //--- Base layout in CSS pixels of the mock-up (artboard "EA panel v4").
 #define GS_CARD_W    296   // main card
@@ -250,6 +251,7 @@ private:
 
    void              Box(const int x, const int y, const int w, const int h, const int r, const uint fill, const uint border);
    void              Dot(const int cx, const int cy, const int r, const uint argb);
+   void              DrawLogo(const int x, const int y, const int size);
    void              SetFont(const int kind, const int px, const int weight);
    void              Txt(const int x, const int y, const string s, const int kind, const int px, const int weight,
                          const uint argb, const uint align = TA_LEFT | TA_TOP);
@@ -439,6 +441,46 @@ void CPanel::Dot(const int cx, const int cy, const int r, const uint argb)
   }
 
 //+------------------------------------------------------------------+
+//| Logo (LogoData.mqh, 64 x 64) scaled to size x size base px with  |
+//| an area average in premultiplied alpha, then blended.            |
+//+------------------------------------------------------------------+
+void CPanel::DrawLogo(const int x, const int y, const int size)
+  {
+   const int n  = GsImax(1, S(size));
+   const int X0 = S(x);
+   const int Y0 = S(y);
+   for(int ty = 0; ty < n; ty++)
+     {
+      const int sy0 = ty * GS_LOGO_SIZE / n;
+      const int sy1 = GsImax(sy0 + 1, (ty + 1) * GS_LOGO_SIZE / n);
+      for(int tx = 0; tx < n; tx++)
+        {
+         const int sx0 = tx * GS_LOGO_SIZE / n;
+         const int sx1 = GsImax(sx0 + 1, (tx + 1) * GS_LOGO_SIZE / n);
+         double a = 0.0, r = 0.0, g = 0.0, b = 0.0;
+         int cnt = 0;
+         for(int sy = sy0; sy < sy1 && sy < GS_LOGO_SIZE; sy++)
+            for(int sx = sx0; sx < sx1 && sx < GS_LOGO_SIZE; sx++)
+              {
+               const uint   p  = GS_LOGO_PIXELS[sy * GS_LOGO_SIZE + sx];
+               const double pa = ((p >> 24) & 0xFF) / 255.0;
+               a += pa;
+               r += ((p >> 16) & 0xFF) * pa;
+               g += ((p >> 8) & 0xFF) * pa;
+               b += (p & 0xFF) * pa;
+               cnt++;
+              }
+         if(cnt == 0 || a <= 0.0)
+            continue;
+         const uint R = (uint)MathRound(r / a);
+         const uint G = (uint)MathRound(g / a);
+         const uint B = (uint)MathRound(b / a);
+         m_cv.BlendPx(X0 + tx, Y0 + ty, 0xFF000000 | ((R & 0xFF) << 16) | ((G & 0xFF) << 8) | (B & 0xFF), a / cnt);
+        }
+     }
+  }
+
+//+------------------------------------------------------------------+
 //| kind: 0 = UI (Inter), 1 = numbers (JetBrains Mono), 2 = headings |
 //| px is the CSS font-size (em height) of the mock-up. The canvas   |
 //| takes tenths of a point, so convert with the screen DPI.         |
@@ -577,9 +619,10 @@ void CPanel::DrawCard(const GsPanelData &d)
 
    Box(0, 0, GS_CARD_W, GS_PH, 12, Argb(GS_RGB_BG), Argb(GS_RGB_BG_BRD));
 
-   //--- Header
-   Txt(x0, 15, "GOLD SCALPER", 2, 13, FW_BOLD, Argb(GS_RGB_GOLD));
-   Txt(x0, 33, d.symLine, 1, 11, FW_NORMAL, cLabel);
+   //--- Header: logo + name
+   DrawLogo(x0 - 2, 14, 32);
+   Txt(x0 + 38, 15, "GOLD SCALPER", 2, 13, FW_BOLD, Argb(GS_RGB_GOLD));
+   Txt(x0 + 38, 33, d.symLine, 1, 11, FW_NORMAL, cLabel);
    uint pFg = Argb(0x9DBDF5);
    uint pBg = Argb(0x1A2333);
    if(d.mode == "SEMI")
@@ -598,8 +641,8 @@ void CPanel::DrawCard(const GsPanelData &d)
    if(d.debug)
      {
       const int dw = TextW("DEBUG", 0, 10, FW_SEMIBOLD) + 12;
-      Box(xR - pillW - 6 - dw, 15, dw, 18, 5, Argb(0x2A2210), 0);
-      Txt(xR - pillW - 6 - dw / 2, 24, "DEBUG", 0, 10, FW_SEMIBOLD, Argb(GS_RGB_WARN), TA_CENTER | TA_VCENTER);
+      Box(xR - dw, 37, dw, 16, 5, Argb(0x2A2210), 0);
+      Txt(xR - dw / 2, 45, "DEBUG", 0, 10, FW_SEMIBOLD, Argb(GS_RGB_WARN), TA_CENTER | TA_VCENTER);
      }
 
    //--- Status block (59 high)

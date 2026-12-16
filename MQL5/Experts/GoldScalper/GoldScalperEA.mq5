@@ -14,6 +14,7 @@
 #property version     "1.00"
 #property description "Gold Scalper Toolkit - Phase 1 (manual trading with discipline)."
 #property strict
+#property icon       "\\Images\\GoldScalper\\GoldScalper.ico"
 
 #include <Trade/Trade.mqh>
 #include <GoldScalper/Common.mqh>
