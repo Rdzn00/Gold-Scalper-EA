@@ -126,7 +126,8 @@ void CPanel::Text(const string id, const int x, const int y, const string text, 
    ObjectSetInteger(m_chart, n, OBJPROP_XDISTANCE, x);
    ObjectSetInteger(m_chart, n, OBJPROP_YDISTANCE, y);
    ObjectSetInteger(m_chart, n, OBJPROP_ANCHOR, anchor);
-   ObjectSetString(m_chart, n, OBJPROP_TEXT, text);
+   // An empty OBJ_LABEL shows the word "Label"; use a space instead.
+   ObjectSetString(m_chart, n, OBJPROP_TEXT, text == "" ? " " : text);
    ObjectSetString(m_chart, n, OBJPROP_FONT, font);
    ObjectSetInteger(m_chart, n, OBJPROP_FONTSIZE, size);
    ObjectSetInteger(m_chart, n, OBJPROP_COLOR, clr);
