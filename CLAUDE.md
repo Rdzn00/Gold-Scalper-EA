@@ -43,8 +43,3 @@ Buat `scripts/compile.sh` yang compile semua fail dan cetak ringkasan log.
 - Ikut fasa dalam SPEC.md §9, satu fasa satu masa. Habis setiap fasa: compile bersih, terangkan cara uji dalam BM.
 - Commit kecil dan kerap.
 - Bila ragu tentang peraturan strategi, tanya pemilik — jangan reka peraturan sendiri.
-
-## Peringatan untuk pemilik
-- Soalan terbuka dalam `docs/PLAN.md` §0.3 belum dijawab (status direkod di situ).
-  Di awal setiap sesi, selagi ada soalan belum dijawab, ingatkan pemilik secara ringkas.
-  Sebelum mula Fasa 1, soalan tersebut WAJIB dijawab — jangan anggap cadangan sebagai keputusan.

@@ -5,7 +5,7 @@
 **Toolkit MT5 untuk scalp XAUUSD M5 — dengan disiplin, bukan nasib.**
 
 ![Status](https://img.shields.io/badge/status-BETA-orange)
-![Fasa](https://img.shields.io/badge/fasa-0%20Persediaan-yellow)
+![Fasa](https://img.shields.io/badge/fasa-1%20Asas-yellow)
 ![Platform](https://img.shields.io/badge/platform-MetaTrader%205-blue)
 ![Simbol](https://img.shields.io/badge/simbol-XAUUSD.m%20M5-gold)
 ![Mod](https://img.shields.io/badge/mod%20default-ALERT__ONLY-green)
@@ -39,7 +39,7 @@
 
 <table>
 <tr>
-<td width="50%"><img src="docs/mockups/02-panel-gatekeeper.png" alt="Panel Gatekeeper: BOLEH MASUK vs JANGAN MASUK"><br><sub>Gatekeeper: semua lulus ✅ vs kunci ⛔ (2 rugi berturut + berita).</sub></td>
+<td width="50%"><img src="docs/mockups/02-panel-gatekeeper.png" alt="Panel Gatekeeper: BOLEH MASUK vs JANGAN MASUK"><br><sub>Gatekeeper: semua lulus ✅ vs kunci ⛔ (2 rugi berturut + berita) — butang manual beri amaran, tak disekat.</sub></td>
 <td width="50%"><img src="docs/mockups/03-phone-alert.png" alt="Alert ke phone"><br><sub>Alert ke phone melalui app MT5 — hanya bila Gatekeeper benarkan.</sub></td>
 </tr>
 </table>
@@ -51,13 +51,13 @@
 ## 📍 Kita kat mana sekarang?
 
 ```
-[■■■□□□□□□□]  Fasa 0 — Persediaan (hampir siap)
+[■■□□□□□□□□]  Fasa 0 ✅ siap → Fasa 1 — Asas
 ```
 
 | Fasa | Apa | Status |
 |---|---|---|
-| **0** | Persediaan: repo, laptop + Remote Control, data broker, jawab soalan terbuka | 🟡 Sedang jalan |
-| **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | ⚪ Belum |
+| **0** | Persediaan: repo, laptop, data broker, jawab soalan terbuka | ✅ Siap |
+| **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | 🟡 Seterusnya |
 | **2** | Mata: indicator GoldMapper + NewsFilter | ⚪ Belum |
 | **3** | Setup Sweep & ORB + **backtest** | ⚪ Belum |
 | **4** | Alert phone + laporan jurnal mingguan | ⚪ Belum |
@@ -69,7 +69,7 @@ Pelan terperinci & senarai semak: **[`docs/PLAN.md`](docs/PLAN.md)**
 - [x] Ikut panduan: **[`docs/fasa0-panduan.md`](docs/fasa0-panduan.md)** (clone → deploy → compile → GS_BrokerInfo) — CLEAN ✓
 - [x] Login MT5 akaun **demo JustMarkets $2,000**, download sejarah XAUUSD.m
 - [x] Notifikasi phone (MetaQuotes ID) diuji
-- [ ] **Jawab 13 soalan terbuka** dalam [`docs/PLAN.md` §0.3](docs/PLAN.md#03-soalan-terbuka--perlu-jawapan-pemilik) ← satu-satunya penghalang Fasa 1
+- [x] Jawab 14 soalan terbuka ([`docs/PLAN.md` §0.3](docs/PLAN.md#03-soalan-terbuka--perlu-jawapan-pemilik)) → SPEC dikemas kini
 - [ ] *(Pilihan)* Remote Control supaya Claude boleh compile sendiri
 
 ---

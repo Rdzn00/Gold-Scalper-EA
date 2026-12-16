@@ -1,7 +1,7 @@
 # PELAN PROJEK — Gold Scalper Toolkit (Beta)
 
 > Dokumen kerja. Rujuk `SPEC.md` untuk peraturan penuh, `CLAUDE.md` untuk peraturan kod.
-> Status: **Fasa 0 — Persediaan** (belum mula kod).
+> Status: **Fasa 0 SIAP** → sedia mula Fasa 1.
 
 ---
 
@@ -51,7 +51,9 @@ Peraturan emas: **satu fasa satu masa**. Fasa seterusnya tak mula selagi fasa se
 
 ### 0.3 Soalan terbuka — PERLU jawapan pemilik
 
-> **Status: 1/14 dijawab (#5 oleh data broker).** Pemilik akan fikir dulu — Claude ingatkan di awal sesi.
+> ✅ **Status: 14/14 dijawab (2026-12-16).** Pemilik: "1 ya, 6 baki je, 8 amaran je, lain setuju". #5 dijawab oleh data broker. Semua keputusan dimasukkan ke `SPEC.md`.
+>
+> Ringkasan: 1 AutoDST ya · 2 kill zone kekal GMT · 3 hari = 00:00 server · 4 SL dalam harga · 6 **baki awal hari sahaja (tanpa floating)** · 7 BE bukan rugi · 8 **butang manual: amaran sahaja walaupun kunci** · 9 manual dikira · 10 partial = 1 trade · 11 FVG terdekat BOS · 12 OPPOSITE_LIQ terdekat RR ≥ MinRR · 13 tiada setup semula · 14 SEMI = limit.
 Ikut CLAUDE.md: "jangan reka peraturan sendiri". Ini perkara yang SPEC tak jelas.
 Cadangan Claude ditanda **(cadangan)** — pemilik boleh setuju atau ubah.
 
@@ -88,7 +90,7 @@ Cadangan Claude ditanda **(cadangan)** — pemilik boleh setuju atau ubah.
 - [x] Akaun demo $2,000 → kiraan lot disahkan (risiko 1% = $20, SL $5 → lot 0.04)
 - [x] Sejarah M5 dimuat turun · notifikasi phone diuji
 - [x] Spesifikasi simbol & GMT offset direkod dalam `docs/broker_info.txt` (output GS_BrokerInfo, 2026-12-16)
-- [ ] Soalan 0.3 dijawab & SPEC.md dikemas kini
+- [x] Soalan 0.3 dijawab & SPEC.md dikemas kini
 
 ---
 
@@ -190,3 +192,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-16 | Broker: JustMarkets, simbol `XAUUSD.m` (ganti `XAUUSD.vxc`). Akaun demo Standard $100 — terlalu kecil untuk risiko 2% dengan SL emas biasa; pemilik pilih: demo cent / naikkan baki demo. |
 | 2026-12-16 | **Keputusan:** akaun ujian = demo Standard USD baru, baki $2,000 (risiko 1% = $20 → SL $5–8 muat lot 0.02–0.04). |
 | 2026-12-16 | Fasa 0 teknikal siap: compile CLEAN di laptop (Raye Linux + Wine), lot 0.04 disahkan pada baki $2,000, sejarah M5 & notifikasi phone OK. Tinggal soalan §0.3. |
+| 2026-12-16 | 14/14 soalan dijawab → SPEC dikemas kini. **Fasa 0 SIAP.** Nota: #8 (butang manual tak disekat semasa kunci) dipilih pemilik walaupun melemahkan perlindungan trade emosi; jurnal akan rekod trade yang diambil walaupun ada amaran. |

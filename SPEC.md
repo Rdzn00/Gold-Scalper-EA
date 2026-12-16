@@ -29,15 +29,18 @@ Sasaran pemilik: $25–50 sehari bila modal sepadan. EA tak menjanjikan ini — 
 
 ## 3. Mod operasi (input `Mode`)
 - `ALERT_ONLY` (default): setup dikesan → lukis atas chart + `SendNotification` ke phone + `Alert`. Tiada order.
-- `SEMI`: macam ALERT_ONLY, tapi panel tunjuk butang "AMBIL TRADE" dengan entry/SL/TP/lot siap. Pemilik klik.
+- `SEMI`: macam ALERT_ONLY, tapi panel tunjuk butang "AMBIL TRADE" dengan entry/SL/TP/lot siap. Pemilik klik → EA letak **limit order** di paras entry setup (sama macam AUTO).
 - `AUTO`: EA buka order sendiri. Hanya untuk Strategy Tester dan demo sehingga pemilik putuskan lain.
 
 Butang manual BUY/SELL di panel sentiasa ada: SL auto = swing terdekat (atau ATR × `ManualSL_ATR`), lot auto, TP = RR.
+Butang manual **tidak disekat** oleh Gatekeeper, termasuk semasa kunci harian: jika ada penapis gagal, EA tunjuk **amaran** (senarai penapis yang gagal) sebelum order dihantar, dan pemilik boleh teruskan. Peraturan keras tetap terpakai: SL wajib, risiko ≤ 2%, `MaxLot`. Jurnal rekod setiap trade yang diambil walaupun ada amaran.
 
 ## 4. Sesi (masa server, input boleh ubah)
-- `BrokerGMTOffset` (int, default 2).
+- `BrokerGMTOffset` (int, default 2 — disahkan JustMarkets-Demo6, Disember).
+- `AutoDST` (bool, default true): laras offset server secara automatik bila broker tukar waktu musim panas (dijangka +3). Jadual DST broker perlu disahkan semula dengan `GS_BrokerInfo` selepas tukaran pertama.
+- Hari dagangan bermula **00:00 masa server** (reset kiraan Gatekeeper, PDH/PDL). Pasaran tutup 00:00–01:00 server.
 - Range Asia: 00:00–06:00 GMT (input `AsiaStartGMT`, `AsiaEndGMT`).
-- Kill zone London: 07:00–10:00 GMT. Kill zone NY: 12:30–15:30 GMT.
+- Kill zone London: 07:00–10:00 GMT. Kill zone NY: 12:30–15:30 GMT. Kill zone kekal dalam **GMT** (tak ikut DST London/NY); versi ikut DST diuji sebagai perbandingan dalam Fasa 3.
 - Tiada entry di luar kill zone (kecuali butang manual — Gatekeeper tetap beri amaran).
 
 ## 5. Setup
@@ -50,11 +53,11 @@ Untuk sisi **BUY** (cermin untuk SELL):
 2. **Reclaim:** dalam `ReclaimBars` candle (default 3), ada candle M5 **tutup semula atas** paras tu.
 3. **Displacement:** candle bullish dengan body ≥ `DispBodyATR × ATR` (default 1.0).
 4. **BOS:** close atas swing high M5 terakhir (fractal `SwingLen` bar, default 3) yang terbentuk selepas sweep bermula.
-5. **FVG:** gap antara high candle[i-2] dan low candle[i] dalam leg displacement. Jika tiada FVG → setup batal (input `RequireFVG`, default true).
+5. **FVG:** gap antara high candle[i-2] dan low candle[i] dalam leg displacement. Jika tiada FVG → setup batal (input `RequireFVG`, default true). Jika lebih dari satu FVG → guna yang **paling dekat dengan BOS**.
 6. **Entry:** limit order di `FVG_EntryLevel` (0.5 = tengah FVG). Batal jika tak kena dalam `EntryExpiryBars` (default 6).
-7. **SL:** bawah hujung sweep − `SL_BufferATR × ATR` (default 0.2). Jika SL > `MaxSL_Pips` → skip.
-8. **TP:** pilih `TP_Mode`: `OPPOSITE_LIQ` (sisi bertentangan range Asia) atau `FIXED_RR` (`RR` default 2.0). Jika OPPOSITE_LIQ beri RR < `MinRR` (1.5) → skip.
-9. Satu setup per paras per hari.
+7. **SL:** bawah hujung sweep − `SL_BufferATR × ATR` (default 0.2). Jika jarak SL > `MaxSL_Price` (dalam **harga**, contoh 8.0 = $8) → skip.
+8. **TP:** pilih `TP_Mode`: `OPPOSITE_LIQ` (sisi bertentangan range Asia) atau `FIXED_RR` (`RR` default 2.0). Jika OPPOSITE_LIQ beri RR < `MinRR` (1.5) → skip. Untuk sweep PDH/PDL: sasaran = paras liquidity bertentangan **terdekat** yang beri RR ≥ `MinRR`.
+9. Satu setup per paras per hari — termasuk jika limit order luput, paras tu tak boleh setup semula hari yang sama.
 
 `TrendFilter` (H1 EMA50 sama arah): **input, default OFF.** Wajib diuji ON vs OFF — ada backtest awam yang tunjuk penapis trend merosakkan setup sweep.
 
@@ -80,6 +83,12 @@ Untuk sisi **BUY** (cermin untuk SELL):
 | Elak berita impak tinggi USD | 30 min sebelum, 30 min selepas |
 | Hanya dalam kill zone | ON |
 Status kunci disimpan dalam `GlobalVariable` supaya kekal walaupun MT5 restart.
+
+Definisi:
+- **Had rugi harian** dikira atas **baki awal hari** (00:00 server) berbanding baki semasa — P/L tertutup sahaja, floating tak dikira.
+- **Rugi berturut-turut:** trade yang ditutup oleh SL breakeven **tidak** dikira rugi.
+- **Maks trade sehari** termasuk trade manual. Partial close = 1 trade.
+- Butang manual: amaran sahaja, tak disekat (lihat §3).
 Panel tunjuk checklist ✓/✕ dan status "BOLEH MASUK / JANGAN MASUK".
 
 ### NewsFilter
