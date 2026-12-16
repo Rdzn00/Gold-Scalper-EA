@@ -205,3 +205,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-16 | v3 terlalu besar. Pemilik pilih **panel v4** (mock-up "EA panel v4"): kad kompak ±296 × 320 + tab anak panah yang buka laci NEW ORDER. Kod ditukar; logik EA tak berubah. |
 | 2026-12-16 | Panel v4 compile CLEAN di laptop; pemilik puas hati dengan rupa dan laci order. |
 | 2026-12-16 | **Fasa 1 SIAP** (menurut pemilik): ujian demo, tiga keadaan panel, trade dari laci order dan kunci kekal lepas restart semua OK. Jurnal belum disemak oleh Claude. Seterusnya: logo, kemudian Fasa 2. |
+| 2026-12-16 | Fasa 2 kod ditulis di `claude/fasa2`: `GoldMapper` (PDH/PDL, kotak Asia, kill zone, swing, berita), `NewsFilter` (kalendar MT5 live, `news.csv` dalam tester), Gatekeeper sekat 30 min sebelum/selepas berita USD impak tinggi, skrip `GS_NewsToCsv`, SelfTest 48 semakan. Menunggu compile & uji (`docs/fasa2-uji.md`). |

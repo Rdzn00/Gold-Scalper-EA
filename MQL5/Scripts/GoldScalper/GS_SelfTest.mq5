@@ -10,6 +10,7 @@
 
 #include <GoldScalper/Risk.mqh>
 #include <GoldScalper/Sessions.mqh>
+#include <GoldScalper/NewsFilter.mqh>
 
 int g_pass = 0;
 int g_fail = 0;
@@ -87,6 +88,28 @@ void OnStart()
    Check("NY KZ: server 15:45 summer (12:45 GMT)", s.InKillZone(T("2026.07.01 15:45"), kz) && kz == "New York", kz);
    Check("NY KZ end exclusive: server 17:30 winter", !s.InKillZone(T("2026.12.16 17:30"), kz), kz);
    Check("Asia: server 05:00 winter (03:00 GMT)", s.InAsia(T("2026.12.16 05:00")));
+
+   // Phase 2: GMT -> server, session windows on a server day
+   Check("FromGMT winter", s.FromGMT(T("2026.12.18 13:30")) == T("2026.12.18 15:30"));
+   Check("FromGMT summer", s.FromGMT(T("2026.07.02 12:30")) == T("2026.07.02 15:30"));
+   Check("Asia start winter = server 02:00", s.ServerAt(T("2026.12.16 00:00"), s.AsiaStartMin()) == T("2026.12.16 02:00"));
+   Check("Asia end summer = server 09:00", s.ServerAt(T("2026.07.01 00:00"), s.AsiaEndMin()) == T("2026.07.01 09:00"));
+   Check("NY start winter = server 14:30", s.ServerAt(T("2026.12.16 00:00"), s.NYStartMin()) == T("2026.12.16 14:30"));
+
+   // Phase 2: news.csv lines and the blackout window
+   datetime ng = 0;
+   string nc = "", ni = "", nt = "";
+   Check("CSV line parsed", CNewsFilter::ParseCsvLine("2026.12.18 13:30,USD,High,Retail Sales m/m", ng, nc, ni, nt) &&
+         ng == T("2026.12.18 13:30") && nc == "USD" && ni == "High" && nt == "Retail Sales m/m", nt);
+   Check("CSV title with comma", CNewsFilter::ParseCsvLine("2026-12-18 13:30,USD,High,CPI, core m/m", ng, nc, ni, nt) &&
+         nt == "CPI, core m/m", nt);
+   Check("CSV header skipped", !CNewsFilter::ParseCsvLine("datetime_gmt,currency,impact,title", ng, nc, ni, nt));
+   Check("CSV comment skipped", !CNewsFilter::ParseCsvLine("# note", ng, nc, ni, nt));
+   const datetime ev = T("2026.12.18 15:30");
+   Check("News window: 30 min before", CNewsFilter::InWindow(ev, T("2026.12.18 15:00"), 30, 30));
+   Check("News window: 31 min before = clear", !CNewsFilter::InWindow(ev, T("2026.12.18 14:59"), 30, 30));
+   Check("News window: 30 min after", CNewsFilter::InWindow(ev, T("2026.12.18 16:00"), 30, 30));
+   Check("News window: 31 min after = clear", !CNewsFilter::InWindow(ev, T("2026.12.18 16:01"), 30, 30));
 
    PrintFormat("==== GS_SelfTest: %d PASS, %d FAIL ====", g_pass, g_fail);
    if(g_fail > 0)

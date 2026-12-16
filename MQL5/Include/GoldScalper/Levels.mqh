@@ -1,9 +1,10 @@
 //+------------------------------------------------------------------+
-//| Levels.mqh — ATR and swing points                                |
+//| Levels.mqh — ATR, swing points, PDH/PDL, range high/low          |
 //| Gold Scalper Toolkit                                             |
 //|                                                                  |
-//| Phase 1 needs ATR and the nearest fractal swing for the manual   |
-//| buttons and trailing. PDH/PDL and Asia high/low come in Phase 2. |
+//| ATR and the nearest fractal swing serve the manual buttons and   |
+//| trailing (Phase 1). PDH/PDL and the high/low of a time window    |
+//| (Asia range) serve GoldMapper and the setups (Phase 2-3).        |
 //+------------------------------------------------------------------+
 #ifndef GS_LEVELS_MQH
 #define GS_LEVELS_MQH
@@ -26,7 +27,43 @@ public:
    //--- Most recent confirmed fractal low strictly below / high strictly above `price`.
    bool              NearestSwingLowBelow(const double price, const int lookback, double &swing) const;
    bool              NearestSwingHighAbove(const double price, const int lookback, double &swing) const;
+
+   //--- High/low of the server day before the one holding `server`
+   //    (D1 bars start at 00:00 server time, SPEC §4).
+   static bool       PrevDayHL(const string symbol, const datetime server, double &hi, double &lo);
+   //--- High/low of the M5 bars that open in [from, to).
+   static bool       RangeHL(const string symbol, const datetime from, const datetime to, double &hi, double &lo);
   };
+
+//+------------------------------------------------------------------+
+bool CLevels::PrevDayHL(const string symbol, const datetime server, double &hi, double &lo)
+  {
+   hi = 0.0;
+   lo = 0.0;
+   const int shift = iBarShift(symbol, PERIOD_D1, server, false);
+   if(shift < 0)
+      return false;
+   hi = iHigh(symbol, PERIOD_D1, shift + 1);
+   lo = iLow(symbol, PERIOD_D1, shift + 1);
+   return hi > 0.0 && lo > 0.0;
+  }
+
+//+------------------------------------------------------------------+
+bool CLevels::RangeHL(const string symbol, const datetime from, const datetime to, double &hi, double &lo)
+  {
+   hi = 0.0;
+   lo = 0.0;
+   if(to <= from)
+      return false;
+   double h[], l[];
+   const int nh = CopyHigh(symbol, PERIOD_M5, from, to - 1, h);
+   const int nl = CopyLow(symbol, PERIOD_M5, from, to - 1, l);
+   if(nh <= 0 || nl <= 0)
+      return false;
+   hi = h[ArrayMaximum(h)];
+   lo = l[ArrayMinimum(l)];
+   return true;
+  }
 
 //+------------------------------------------------------------------+
 bool CLevels::Init(const string symbol, const ENUM_TIMEFRAMES tf, const int atrPeriod, const int swingLen)

@@ -2,7 +2,7 @@
 //| Gatekeeper.mqh — entry filters and daily lock (SPEC §7)          |
 //| Gold Scalper Toolkit                                             |
 //|                                                                  |
-//| Checks: kill zone, spread, news (Phase 2), trades today,         |
+//| Checks: kill zone, spread, USD news (NewsFilter), trades today,  |
 //| consecutive losses, daily loss, optional daily target.           |
 //| Daily figures are rebuilt from deal history each refresh, so     |
 //| they survive restarts. The lock itself is also stored in a       |
@@ -24,6 +24,7 @@
 
 #include <GoldScalper/Common.mqh>
 #include <GoldScalper/Sessions.mqh>
+#include <GoldScalper/NewsFilter.mqh>
 
 #define GS_MAX_CHECKS 8
 
@@ -56,6 +57,7 @@ class CGatekeeper
 private:
    string            m_symbol;
    CSessions        *m_sessions;
+   CNewsFilter      *m_news;           // NULL = no news check
    int               m_maxTrades;
    int               m_maxConsecLoss;
    double            m_dailyLossPct;
@@ -79,6 +81,7 @@ public:
    void              Init(const string symbol, CSessions *sessions, const int maxTrades, const int maxConsecLoss,
                           const double dailyLossPct, const double dailyTarget, const int maxSpread,
                           const bool onlyKillZone);
+   void              SetNews(CNewsFilter *news)        { m_news = news; }
    void              Refresh(void);
 
    bool              CanEnter(void) const;
@@ -98,7 +101,7 @@ public:
   };
 
 //+------------------------------------------------------------------+
-CGatekeeper::CGatekeeper(void) : m_symbol(""), m_sessions(NULL), m_maxTrades(3), m_maxConsecLoss(2),
+CGatekeeper::CGatekeeper(void) : m_symbol(""), m_sessions(NULL), m_news(NULL), m_maxTrades(3), m_maxConsecLoss(2),
    m_dailyLossPct(3.0), m_dailyTarget(0.0), m_maxSpread(35), m_onlyKillZone(true),
    m_count(0), m_lock(GS_LOCK_NONE), m_lockUntil(0), m_lockJustSet(false)
   {
@@ -286,7 +289,22 @@ void CGatekeeper::Refresh(void)
    Add("Spread", spread <= m_maxSpread ? GS_CHECK_OK : GS_CHECK_FAIL,
        IntegerToString(spread) + " / " + IntegerToString(m_maxSpread) + " pt");
 
-   Add("Berita USD", GS_CHECK_WARN, "Fasa 2");
+   // USD news (SPEC §7): blocks [event - before, event + after].
+   if(m_news == NULL || !m_news.Enabled())
+      Add("Berita USD", GS_CHECK_OK, "OFF");
+   else
+     {
+      m_news.Refresh(now);
+      GsNewsEvent ev;
+      if(!m_news.HasData())
+         Add("Berita USD", GS_CHECK_WARN, "tiada data");
+      else if(m_news.Blackout(now, ev))
+         Add("Berita USD", GS_CHECK_FAIL, ev.title + " " + TimeToString(ev.time, TIME_MINUTES));
+      else if(m_news.Next(now, ev))
+         Add("Berita USD", GS_CHECK_OK, "seterusnya " + TimeToString(ev.time, TIME_MINUTES));
+      else
+         Add("Berita USD", GS_CHECK_OK, "tiada");
+     }
 
    Add("Trade hari ini", m_stats.trades < m_maxTrades ? GS_CHECK_OK : GS_CHECK_FAIL,
        IntegerToString(m_stats.trades) + " / " + IntegerToString(m_maxTrades));

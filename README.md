@@ -59,8 +59,8 @@
 | Fasa | Apa | Status |
 |---|---|---|
 | **0** | Persediaan: repo, laptop, data broker, jawab soalan terbuka | ✅ Siap |
-| **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | 🟡 Uji demo — compile CLEAN, SelfTest 35/35, tester OK. Cara uji: [`docs/fasa1-uji.md`](docs/fasa1-uji.md) |
-| **2** | Mata: indicator GoldMapper + NewsFilter | ⚪ Belum |
+| **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | ✅ Siap |
+| **2** | Mata: indicator GoldMapper + NewsFilter | 🟡 Kod ditulis — uji: [`docs/fasa2-uji.md`](docs/fasa2-uji.md) |
 | **3** | Setup Sweep & ORB + **backtest** | ⚪ Belum |
 | **4** | Alert phone + laporan jurnal mingguan | ⚪ Belum |
 
@@ -160,6 +160,7 @@ gold-scalper-ea/
 │   ├── PLAN.md            ← pelan fasa + soalan terbuka
 │   ├── fasa0-panduan.md   ← langkah persediaan laptop & MT5
 │   ├── fasa1-uji.md       ← cara uji Fasa 1 (EA, panel, Gatekeeper)
+│   ├── fasa2-uji.md       ← cara uji Fasa 2 (GoldMapper, berita, news.csv)
 │   ├── panel-v2/          ← panel v4 (kompak + laci order): spec, pasang font & uji
 │   ├── brand/             ← logo D1: SVG, PNG, animasi (SVG + GIF)
 │   ├── mockups/           ← gambar rupa EA + sumber HTML
