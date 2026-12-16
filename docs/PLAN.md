@@ -206,3 +206,4 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-16 | Panel v4 compile CLEAN di laptop; pemilik puas hati dengan rupa dan laci order. |
 | 2026-12-16 | **Fasa 1 SIAP** (menurut pemilik): ujian demo, tiga keadaan panel, trade dari laci order dan kunci kekal lepas restart semua OK. Jurnal belum disemak oleh Claude. Seterusnya: logo, kemudian Fasa 2. |
 | 2026-12-16 | Fasa 2 kod ditulis di `claude/fasa2`: `GoldMapper` (PDH/PDL, kotak Asia, kill zone, swing, berita), `NewsFilter` (kalendar MT5 live, `news.csv` dalam tester), Gatekeeper sekat 30 min sebelum/selepas berita USD impak tinggi, skrip `GS_NewsToCsv`, SelfTest 48 semakan. Menunggu compile & uji (`docs/fasa2-uji.md`). |
+| 2026-12-16 | Fasa 2 compile CLEAN di laptop: 5 fail (EA, GoldMapper, 3 skrip), 0 error, 0 warning. |
