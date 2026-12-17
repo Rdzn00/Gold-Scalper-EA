@@ -107,7 +107,8 @@ void GssDrawSignal(const GsSweepSignal &s)
           "Entry " + DoubleToString(s.entry, _Digits));
    GssSeg(GssName(s, "SL"), s.confirmTime, t2, s.sl, GSS_CLR_SL, STYLE_SOLID, 1, "SL " + DoubleToString(s.sl, _Digits));
    GssSeg(GssName(s, "TP"), s.confirmTime, t2, s.tp, GSS_CLR_TP, STYLE_SOLID, 1, "TP " + DoubleToString(s.tp, _Digits));
-   GssText(GssName(s, "LBL"), s.confirmTime, s.tp, "A " + side + dot + s.levelName + dot +
+   const string tag = StringFind(s.levelName, "ORB") == 0 ? "B " : "A ";
+   GssText(GssName(s, "LBL"), s.confirmTime, s.tp, tag + side + dot + s.levelName + dot +
            DoubleToString(GssR(s), 1) + "R", GSS_CLR_TEXT, s.isBuy ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER);
   }
 

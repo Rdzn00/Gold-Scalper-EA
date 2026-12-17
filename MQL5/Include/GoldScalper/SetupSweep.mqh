@@ -33,6 +33,7 @@
 
 #include <GoldScalper/Sessions.mqh>
 #include <GoldScalper/Levels.mqh>
+#include <GoldScalper/RScore.mqh>
 
 enum ENUM_GS_SWEEP_ENTRY
   {
@@ -108,20 +109,6 @@ struct GsSweepSignal
    datetime          outcomeTime;
   };
 
-//--- Diagnostics: every filled signal followed until SL or 48 bars, to
-//    score several RR targets and splits in one tester run.
-struct GsShadow
-  {
-   bool              isBuy;
-   double            entry;
-   double            dist;        // risk distance (price)
-   double            costR;       // spread at the signal, in R
-   double            mfe;         // best excursion in R before the SL
-   int               bars;
-   int               kz;          // 0 London, 1 New York, 2 other
-   int               lvl;         // 0 Asia, 1 PDH/PDL
-  };
-
 struct GsSweepLevel
   {
    string            name;
@@ -166,15 +153,8 @@ private:
    int               m_cLoss;
    int               m_cExpired;
    double            m_winR;        // sum of R of the wins (bar data)
-   int               m_cFail[8];
-   GsShadow          m_sh[];
-   int               m_dN;          // diagnostics: trades scored
-   double            m_dSum[5];     // net R per RR target (after spread)
-   double            m_dPos[5];
-   double            m_dNeg[5];
-   int               m_dWin[5];
-   double            m_bSum[4];     // RR 2.0 split: London, New York, Asia, PDH/PDL
-   int               m_bN[4];    // no reclaim, closed back, no confirm, no FVG, SL, trend, no opposite liq, KZ end
+   int               m_cFail[8];    // no reclaim, closed back, no confirm, no FVG, SL, trend, no opposite liq, KZ end
+   CRScore           m_score;       // diagnostics: RR 1-3 and splits, after spread
 
    double            AtrAt(const datetime t) const;
    bool              TrendOk(const bool isBuy, const datetime t) const;
@@ -187,8 +167,6 @@ private:
    double            LastSwing(const MqlRates &r[], const int n, const bool high) const;
    void              FollowUp(const MqlRates &bar);
    void              AddShadow(void);
-   void              UpdateShadows(const MqlRates &bar);
-   void              Finalize(const GsShadow &sh, const bool stopped, const double closeR);
 
 public:
                      CSetupSweep(void);
@@ -217,13 +195,7 @@ CSetupSweep::CSetupSweep(void) : m_symbol(""), m_sessions(NULL), m_atr(INVALID_H
   {
    ZeroMemory(m_p);
    ArrayInitialize(m_cFail, 0);
-   m_dN = 0;
-   ArrayInitialize(m_dSum, 0.0);
-   ArrayInitialize(m_dPos, 0.0);
-   ArrayInitialize(m_dNeg, 0.0);
-   ArrayInitialize(m_dWin, 0);
-   ArrayInitialize(m_bSum, 0.0);
-   ArrayInitialize(m_bN, 0);
+   m_score.SetNames("London", "New York", "Asia", "PDH/PDL");
    m_sig.id = 0;
    m_sig.outcome = GS_OUT_NONE;
   }
@@ -633,7 +605,7 @@ void CSetupSweep::OnBar(const datetime barTime)
         }
      }
 
-   UpdateShadows(bar);
+   m_score.OnBar(bar);
 
    //--- Signal already out: follow it on bar data.
    if(m_state == GS_SW_PENDING || m_state == GS_SW_OPEN)
@@ -771,97 +743,18 @@ bool CSetupSweep::Current(GsSweepSignal &s) const
 //+------------------------------------------------------------------+
 void CSetupSweep::AddShadow(void)
   {
-   GsShadow sh;
-   sh.isBuy = m_sig.isBuy;
-   sh.entry = m_sig.entry;
-   sh.dist  = MathAbs(m_sig.entry - m_sig.sl);
-   if(sh.dist <= 0.0)
-      return;
-   sh.costR = SymbolInfoInteger(m_symbol, SYMBOL_SPREAD) * SymbolInfoDouble(m_symbol, SYMBOL_POINT) / sh.dist;
-   sh.mfe   = 0.0;
-   sh.bars  = 0;
    string kz;
    m_sessions.InKillZone(m_sig.confirmTime, kz);
-   sh.kz  = kz == "London" ? 0 : (kz == "New York" ? 1 : 2);
-   sh.lvl = StringFind(m_sig.levelName, "Asia") == 0 ? 0 : 1;
-   const int n = ArraySize(m_sh);
-   ArrayResize(m_sh, n + 1, 16);
-   m_sh[n] = sh;
-  }
-
-//+------------------------------------------------------------------+
-//| On a bar that touches the SL, the SL is assumed first (the high  |
-//| of that bar does not count toward the excursion).                |
-//+------------------------------------------------------------------+
-void CSetupSweep::UpdateShadows(const MqlRates &bar)
-  {
-   for(int i = ArraySize(m_sh) - 1; i >= 0; i--)
-     {
-      const bool buy = m_sh[i].isBuy;
-      const double sl = buy ? m_sh[i].entry - m_sh[i].dist : m_sh[i].entry + m_sh[i].dist;
-      if(buy ? bar.low <= sl : bar.high >= sl)
-        {
-         Finalize(m_sh[i], true, -1.0);
-         ArrayRemove(m_sh, i, 1);
-         continue;
-        }
-      const double best = buy ? (bar.high - m_sh[i].entry) / m_sh[i].dist : (m_sh[i].entry - bar.low) / m_sh[i].dist;
-      if(best > m_sh[i].mfe)
-         m_sh[i].mfe = best;
-      m_sh[i].bars++;
-      if(m_sh[i].bars >= 48)
-        {
-         const double closeR = buy ? (bar.close - m_sh[i].entry) / m_sh[i].dist : (m_sh[i].entry - bar.close) / m_sh[i].dist;
-         Finalize(m_sh[i], false, closeR);
-         ArrayRemove(m_sh, i, 1);
-        }
-     }
-  }
-
-//+------------------------------------------------------------------+
-void CSetupSweep::Finalize(const GsShadow &sh, const bool stopped, const double closeR)
-  {
-   double rrs[5] = {1.0, 1.5, 2.0, 2.5, 3.0};
-   m_dN++;
-   for(int k = 0; k < 5; k++)
-     {
-      double res = sh.mfe >= rrs[k] ? rrs[k] : (stopped ? -1.0 : closeR);
-      res -= sh.costR;
-      m_dSum[k] += res;
-      if(res > 0.0)
-         m_dPos[k] += res;
-      else
-         m_dNeg[k] -= res;
-      if(sh.mfe >= rrs[k])
-         m_dWin[k]++;
-      if(k == 2)
-        {
-         if(sh.kz < 2)
-           {
-            m_bSum[sh.kz] += res;
-            m_bN[sh.kz]++;
-           }
-         m_bSum[2 + sh.lvl] += res;
-         m_bN[2 + sh.lvl]++;
-        }
-     }
+   const int catA = kz == "London" ? 0 : (kz == "New York" ? 1 : -1);
+   const int catB = StringFind(m_sig.levelName, "Asia") == 0 ? 0 : 1;
+   m_score.Add(m_sig.isBuy, m_sig.entry, m_sig.sl,
+               SymbolInfoInteger(m_symbol, SYMBOL_SPREAD) * SymbolInfoDouble(m_symbol, SYMBOL_POINT), catA, catB);
   }
 
 //+------------------------------------------------------------------+
 string CSetupSweep::Diagnostics(void) const
   {
-   if(m_dN == 0)
-      return "no trades scored";
-   double rrs[5] = {1.0, 1.5, 2.0, 2.5, 3.0};
-   string s = StringFormat("%d trades, after spread (SL or 48 bars) |", m_dN);
-   for(int k = 0; k < 5; k++)
-      s += StringFormat(" RR%.1f: %+.1fR, %+.3fR/tr, PF %s, win %.0f%% |", rrs[k], m_dSum[k], m_dSum[k] / m_dN,
-                        m_dNeg[k] > 0.0 ? DoubleToString(m_dPos[k] / m_dNeg[k], 2) : "inf", 100.0 * m_dWin[k] / m_dN);
-   string names[4] = {"London", "New York", "Asia", "PDH/PDL"};
-   s += " RR2 split:";
-   for(int b = 0; b < 4; b++)
-      s += StringFormat(" %s %d tr %+.3fR/tr;", names[b], m_bN[b], m_bN[b] > 0 ? m_bSum[b] / m_bN[b] : 0.0);
-   return s;
+   return m_score.Report();
   }
 
 //+------------------------------------------------------------------+
