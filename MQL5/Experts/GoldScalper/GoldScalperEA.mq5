@@ -241,7 +241,10 @@ void OnDeinit(const int reason)
    g_panel.Destroy();
    g_levels.Deinit();
    if(InpSweepOn && MQLInfoInteger(MQL_TESTER))
+     {
       Print("GS Setup A funnel: ", g_sweep.Funnel());
+      Print("GS Setup A diag: ", g_sweep.Diagnostics());
+     }
    g_sweep.Deinit();
    GssDeleteAll();
   }
