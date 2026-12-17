@@ -129,6 +129,7 @@ CGatekeeper   g_gate;
 CTradeManager g_tm;
 CPanel        g_panel;
 CSetupSweep   g_sweep;
+bool          g_panelOn = true;   // panel drawn (off in non-visual tests)
 
 //+------------------------------------------------------------------+
 int OnInit()
@@ -216,7 +217,14 @@ int OnInit()
    // Drop per-position flags not touched for 30 days.
    GlobalVariablesDeleteAll(GsGvPrefix(), TimeCurrent() - 30 * 86400);
 
-   EventSetMillisecondTimer(500);
+   // In the Strategy Tester the timer runs on simulated time: every 0.5 s
+   // over months of history is millions of panel redraws. Non-visual tests
+   // have no panel at all; visual tests refresh once a simulated minute.
+   g_panelOn = InpShowPanel && (!MQLInfoInteger(MQL_TESTER) || MQLInfoInteger(MQL_VISUAL_MODE));
+   if(!MQLInfoInteger(MQL_TESTER))
+      EventSetMillisecondTimer(500);
+   else
+      EventSetTimer(60);
    RefreshAll(true);
    PrintFormat("GoldScalper started: mode %s, risk %.2f%% (cap %.1f%%), max lot %.2f, GMT offset now %+d",
                GsModeName(InpMode), g_risk.EffectiveRiskPct(), GS_HARD_MAX_RISK_PCT, InpMaxLot,
@@ -230,6 +238,8 @@ void OnDeinit(const int reason)
    EventKillTimer();
    g_panel.Destroy();
    g_levels.Deinit();
+   if(InpSweepOn && MQLInfoInteger(MQL_TESTER))
+      Print("GS Setup A funnel: ", g_sweep.Funnel());
    g_sweep.Deinit();
    GssDeleteAll();
   }
@@ -603,7 +613,7 @@ void RefreshAll(const bool force = false)
       g_journal.Write(row);
      }
 
-   if(!InpShowPanel)
+   if(!g_panelOn)
       return;
 
    const string   dot = PanelDot();

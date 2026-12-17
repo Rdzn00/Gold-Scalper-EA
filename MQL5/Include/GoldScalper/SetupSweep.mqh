@@ -141,6 +141,13 @@ private:
    bool              m_newSignal;
    bool              m_newOutcome;
    string            m_lastNote;    // why the last attempt failed (log)
+   int               m_cSweep;      // funnel counters (tester summary)
+   int               m_cReclaim;
+   int               m_cSignal;
+   int               m_cWin;
+   int               m_cLoss;
+   int               m_cExpired;
+   int               m_cFail[8];    // no reclaim, closed back, no confirm, no FVG, SL, trend, no opposite liq, KZ end
 
    double            AtrAt(const datetime t) const;
    bool              TrendOk(const bool isBuy, const datetime t) const;
@@ -166,15 +173,17 @@ public:
    bool              Current(GsSweepSignal &s) const;   // the pending / open signal, if any
    string            LastNote(void) const   { return m_lastNote; }
    string            Describe(void) const;              // short state for the panel / log
+   string            Funnel(void) const;                // counts: sweeps -> signals -> outcomes, fail reasons
   };
 
 //+------------------------------------------------------------------+
 CSetupSweep::CSetupSweep(void) : m_symbol(""), m_sessions(NULL), m_atr(INVALID_HANDLE), m_ema(INVALID_HANDLE),
    m_day(0), m_nLevels(0), m_state(GS_SW_IDLE), m_lvl(-1), m_extreme(0.0), m_sweepTime(0), m_barsSweep(0),
    m_reclaimTime(0), m_barsReclaim(0), m_disp(false), m_nextId(1), m_newSignal(false), m_newOutcome(false),
-   m_lastNote("")
+   m_lastNote(""), m_cSweep(0), m_cReclaim(0), m_cSignal(0), m_cWin(0), m_cLoss(0), m_cExpired(0)
   {
    ZeroMemory(m_p);
+   ArrayInitialize(m_cFail, 0);
    m_sig.id = 0;
    m_sig.outcome = GS_OUT_NONE;
   }
@@ -279,6 +288,25 @@ void CSetupSweep::BuildLevels(const datetime barTime)
 //+------------------------------------------------------------------+
 void CSetupSweep::Fail(const string why)
   {
+   int c = -1;
+   if(StringFind(why, "no reclaim") == 0)
+      c = 0;
+   else if(StringFind(why, "closed back") == 0)
+      c = 1;
+   else if(StringFind(why, "no displacement") == 0)
+      c = 2;
+   else if(StringFind(why, "no FVG") == 0)
+      c = 3;
+   else if(StringFind(why, "SL") == 0)
+      c = 4;
+   else if(StringFind(why, "against") == 0)
+      c = 5;
+   else if(StringFind(why, "no opposite") == 0)
+      c = 6;
+   else if(StringFind(why, "kill zone") == 0)
+      c = 7;
+   if(c >= 0)
+      m_cFail[c]++;
    if(m_lvl >= 0 && m_lvl < m_nLevels)
      {
       m_levels[m_lvl].used = true;
@@ -432,6 +460,7 @@ bool CSetupSweep::Confirm(const MqlRates &r[], const int n, const double atr)
    m_sig.outcomeTime = 0;
    m_levels[m_lvl].used = true;
    m_newSignal = true;
+   m_cSignal++;
    m_state = m_p.entryMode == GS_ENTRY_MARKET_BOS ? GS_SW_OPEN : GS_SW_PENDING;
    m_lastNote = "";
    return true;
@@ -463,6 +492,10 @@ void CSetupSweep::FollowUp(const MqlRates &bar)
          m_sig.outcome = GS_OUT_EXPIRED;
       else
          return;
+      if(m_sig.outcome == GS_OUT_LOSS)
+         m_cLoss++;
+      else
+         m_cExpired++;
       m_sig.outcomeTime = bar.time;
       m_newOutcome = true;
       m_state = GS_SW_IDLE;
@@ -475,6 +508,10 @@ void CSetupSweep::FollowUp(const MqlRates &bar)
       if(!slHit && !tpHit)
          return;
       m_sig.outcome = slHit ? GS_OUT_LOSS : GS_OUT_WIN;   // both on one bar -> loss (conservative)
+      if(slHit)
+         m_cLoss++;
+      else
+         m_cWin++;
       m_sig.outcomeTime = bar.time;
       m_newOutcome = true;
       m_state = GS_SW_IDLE;
@@ -492,7 +529,6 @@ void CSetupSweep::OnBar(const datetime barTime)
    if(n < 2 * m_p.swingLen + 5 || r[n - 1].time != barTime)
       return;
    MqlRates bar  = r[n - 1];
-   MqlRates prev = r[n - 2];
 
    //--- New server day: fresh levels, drop half-built setups.
    const datetime day = m_sessions.DayStart(barTime);
@@ -556,12 +592,17 @@ void CSetupSweep::OnBar(const datetime barTime)
          if(m_levels[k].used || barTime < m_levels[k].activeFrom)
             continue;
          const double px = m_levels[k].price;
-         const bool swept = m_levels[k].isLow
-                            ? (bar.low <= px - m_p.sweepMinATR * atr && prev.close > px)
-                            : (bar.high >= px + m_p.sweepMinATR * atr && prev.close < px);
+         // Price came from the other side: one of the 3 closes before this bar
+         // was beyond the level (a sweep often takes 2-3 bars).
+         bool cameFrom = false;
+         for(int j = n - 2; j >= n - 4 && j >= 0 && !cameFrom; j--)
+            cameFrom = m_levels[k].isLow ? r[j].close > px : r[j].close < px;
+         const bool swept = cameFrom && (m_levels[k].isLow ? bar.low <= px - m_p.sweepMinATR * atr
+                                                            : bar.high >= px + m_p.sweepMinATR * atr);
          if(!swept)
             continue;
          m_state = GS_SW_SWEPT;
+         m_cSweep++;
          m_lvl = k;
          m_extreme = m_levels[k].isLow ? bar.low : bar.high;
          m_sweepTime = barTime;
@@ -596,6 +637,7 @@ void CSetupSweep::OnBar(const datetime barTime)
       if(buy ? bar.close > lv.price : bar.close < lv.price)
         {
          m_state = GS_SW_RECLAIM;
+         m_cReclaim++;
          m_reclaimTime = barTime;
          m_barsReclaim = 0;
         }
@@ -650,6 +692,16 @@ bool CSetupSweep::Current(GsSweepSignal &s) const
       return false;
    s = m_sig;
    return true;
+  }
+
+//+------------------------------------------------------------------+
+string CSetupSweep::Funnel(void) const
+  {
+   return StringFormat("sweeps %d -> reclaimed %d -> signals %d (bar data: win %d, loss %d, expired %d) | "
+                       "fails: no reclaim %d, closed back %d, no disp+BOS %d, no FVG %d, SL too big %d, "
+                       "trend %d, no opposite liq %d, kill zone ended %d",
+                       m_cSweep, m_cReclaim, m_cSignal, m_cWin, m_cLoss, m_cExpired,
+                       m_cFail[0], m_cFail[1], m_cFail[2], m_cFail[3], m_cFail[4], m_cFail[5], m_cFail[6], m_cFail[7]);
   }
 
 //+------------------------------------------------------------------+
