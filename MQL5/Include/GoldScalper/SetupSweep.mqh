@@ -145,6 +145,7 @@ private:
    int               m_cSweep;      // funnel counters (tester summary)
    int               m_cReclaim;
    int               m_cSignal;
+   int               m_cConfirm;    // reached displacement + BOS
    int               m_cWin;
    int               m_cLoss;
    int               m_cExpired;
@@ -181,7 +182,7 @@ public:
 CSetupSweep::CSetupSweep(void) : m_symbol(""), m_sessions(NULL), m_atr(INVALID_HANDLE), m_ema(INVALID_HANDLE),
    m_day(0), m_nLevels(0), m_state(GS_SW_IDLE), m_lvl(-1), m_extreme(0.0), m_sweepTime(0), m_barsSweep(0),
    m_reclaimTime(0), m_barsReclaim(0), m_disp(false), m_nextId(1), m_newSignal(false), m_newOutcome(false),
-   m_lastNote(""), m_cSweep(0), m_cReclaim(0), m_cSignal(0), m_cWin(0), m_cLoss(0), m_cExpired(0)
+   m_lastNote(""), m_cSweep(0), m_cReclaim(0), m_cSignal(0), m_cConfirm(0), m_cWin(0), m_cLoss(0), m_cExpired(0)
   {
    ZeroMemory(m_p);
    ArrayInitialize(m_cFail, 0);
@@ -367,6 +368,7 @@ bool CSetupSweep::Confirm(const MqlRates &r[], const int n, const double atr)
       return false;
    if(!m_disp)
       return false;
+   m_cConfirm++;
 
    // --- Entry
    const int iSweep = IndexOf(r, n, m_sweepTime);
@@ -700,10 +702,10 @@ bool CSetupSweep::Current(GsSweepSignal &s) const
 //+------------------------------------------------------------------+
 string CSetupSweep::Funnel(void) const
   {
-   return StringFormat("sweeps %d -> reclaimed %d -> signals %d (bar data: win %d, loss %d, expired %d) | "
+   return StringFormat("sweeps %d -> reclaimed %d -> disp+BOS %d -> signals %d (bar data: win %d, loss %d, expired %d) | "
                        "fails: no reclaim %d, closed back %d, no disp+BOS %d, no FVG %d, SL too big %d, "
                        "trend %d, no opposite liq %d, kill zone ended %d",
-                       m_cSweep, m_cReclaim, m_cSignal, m_cWin, m_cLoss, m_cExpired,
+                       m_cSweep, m_cReclaim, m_cConfirm, m_cSignal, m_cWin, m_cLoss, m_cExpired,
                        m_cFail[0], m_cFail[1], m_cFail[2], m_cFail[3], m_cFail[4], m_cFail[5], m_cFail[6], m_cFail[7]);
   }
 
