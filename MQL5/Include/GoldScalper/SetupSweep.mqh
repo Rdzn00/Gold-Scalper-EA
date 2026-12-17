@@ -12,7 +12,8 @@
 //|  3. Confirmation within ConfirmBars bars after the reclaim:      |
 //|     a bullish displacement bar (body >= DispBodyATR x ATR) and   |
 //|     a close above the latest confirmed swing high (BOS).         |
-//|     A close back below the level cancels the setup.              |
+//|     A close below the sweep extreme cancels it (re-tests of the  |
+//|     level are allowed).                                          |
 //|  4. Entry: LIMIT in the FVG nearest the BOS (FVG >= FvgMinATR x  |
 //|     ATR; no FVG = no setup), or MARKET at the BOS close.         |
 //|  5. SL: sweep extreme - SL_BufferATR x ATR; skip if > MaxSL.     |
@@ -621,6 +622,13 @@ void CSetupSweep::OnBar(const datetime barTime)
          return;
         }
       const bool lowSide = m_levels[m_lvl].isLow;
+      // After the reclaim, a re-test of the level is allowed; a close beyond
+      // the sweep extreme means the sweep failed.
+      if(m_state == GS_SW_RECLAIM && (lowSide ? bar.close < m_extreme : bar.close > m_extreme))
+        {
+         Fail("closed back beyond the sweep extreme");
+         return;
+        }
       m_extreme = lowSide ? MathMin(m_extreme, bar.low) : MathMax(m_extreme, bar.high);
       if(m_state == GS_SW_SWEPT)
          m_barsSweep++;
@@ -652,11 +660,6 @@ void CSetupSweep::OnBar(const datetime barTime)
    //--- 3. Confirmation
    if(m_state == GS_SW_RECLAIM)
      {
-      if(m_barsReclaim > 0 && (buy ? bar.close < lv.price : bar.close > lv.price))
-        {
-         Fail("closed back through the level");
-         return;
-        }
       const double body = buy ? bar.close - bar.open : bar.open - bar.close;
       if(body >= m_p.dispBodyATR * atr)
          m_disp = true;

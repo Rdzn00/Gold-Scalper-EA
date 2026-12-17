@@ -81,7 +81,7 @@ input bool              InpSweepKZOnly       = true;   // Only inside kill zones
 input double            InpSweepMinATR       = 0.3;    // Sweep: min depth beyond the level (x ATR)
 input int               InpReclaimBars       = 3;      // Reclaim: close back within N bars (sweep bar counts)
 input int               InpConfirmBars       = 6;      // Confirm: displacement + BOS within N bars after reclaim
-input double            InpDispBodyATR       = 1.0;    // Displacement: min body (x ATR)
+input double            InpDispBodyATR       = 0.7;    // Displacement: min body (x ATR)
 input ENUM_GS_SWEEP_ENTRY InpSweepEntry      = GS_ENTRY_LIMIT_FVG; // Entry type
 input double            InpFvgMinATR         = 0.1;    // FVG: min size (x ATR)
 input double            InpFvgEntryLevel     = 0.5;    // FVG entry level (0 = near edge, 0.5 = middle)

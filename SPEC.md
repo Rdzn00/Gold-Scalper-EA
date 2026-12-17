@@ -53,7 +53,7 @@ Paras liquidity: Asia High/Low (aktif selepas range Asia tamat), PDH/PDL (toggle
 Untuk sisi **BUY** (cermin untuk SELL):
 1. **Sweep:** dalam kill zone, low candle tembus bawah paras ≥ `SweepMinATR × ATR(14,M5)` (0.3), dan salah satu daripada **3 candle sebelumnya** tutup **atas** paras (harga datang dari atas) **[baru]**.
 2. **Reclaim:** dalam `ReclaimBars` (3) candle — candle sweep itu sendiri dikira **[baru]** — ada candle tutup semula atas paras.
-3. **Konfirmasi dalam `ConfirmBars` (6) candle selepas reclaim [baru — had masa]:** ada candle bullish body ≥ `DispBodyATR × ATR` (1.0) **dan** close atas swing high (fractal `SwingLen` 3) terkini yang dah disahkan — selepas sweep jika ada, jika tiada guna yang terakhir sebelum sweep **[baru]**. Swing tu mesti atas paras. Candle tutup semula bawah paras → batal.
+3. **Konfirmasi dalam `ConfirmBars` (6) candle selepas reclaim [baru — had masa]:** ada candle bullish body ≥ `DispBodyATR × ATR` (**0.7** [baru: 1.0 terlalu jarang di M5]) **dan** close atas swing high (fractal `SwingLen` 3) terkini yang dah disahkan — selepas sweep jika ada, jika tiada guna yang terakhir sebelum sweep **[baru]**. Swing tu mesti atas paras. Uji semula paras dibenarkan; candle tutup **bawah hujung sweep** → batal **[baru]**.
 4. **Entry** (`EntryMode`): `LIMIT_FVG` — limit di `FVG_EntryLevel` (0.5) FVG terdekat dengan BOS, FVG ≥ `FvgMinATR × ATR` (0.1) **[baru]**; tiada FVG → batal. Atau `MARKET_BOS` — market pada close BOS **[baru, untuk perbandingan]**.
 5. **SL:** hujung sweep − `SL_BufferATR × ATR` (0.2). Jarak > `MaxSL_Price` ($8) → skip.
 6. **TP:** `FIXED_RR` (`RR` 2.0, **default [baru]**) atau `OPPOSITE_LIQ` (paras bertentangan terdekat dengan RR ≥ `MinRR` 1.5).
