@@ -82,12 +82,13 @@ input double            InpSweepMinATR       = 0.3;    // Sweep: min depth beyon
 input int               InpReclaimBars       = 3;      // Reclaim: close back within N bars (sweep bar counts)
 input int               InpConfirmBars       = 6;      // Confirm: displacement + BOS within N bars after reclaim
 input double            InpDispBodyATR       = 0.7;    // Displacement: min body (x ATR)
-input ENUM_GS_SWEEP_ENTRY InpSweepEntry      = GS_ENTRY_LIMIT_FVG; // Entry type
+input ENUM_GS_SWEEP_ENTRY InpSweepEntry      = GS_ENTRY_MARKET_RECLAIM; // Entry type
 input double            InpFvgMinATR         = 0.1;    // FVG: min size (x ATR)
 input double            InpFvgEntryLevel     = 0.5;    // FVG entry level (0 = near edge, 0.5 = middle)
 input int               InpEntryExpiryBars   = 6;      // Limit valid for N bars (and only inside the kill zone)
 input double            InpSLBufferATR       = 0.2;    // SL buffer beyond the sweep extreme (x ATR)
-input double            InpMaxSLPrice        = 8.0;    // Max SL distance in price ($), else skip
+input double            InpMaxSLATR          = 4.0;    // Max SL distance (x ATR), else skip; 0 = off
+input double            InpMaxSLPrice        = 0.0;    // Max SL distance in price ($); 0 = off
 input ENUM_GS_TP_MODE   InpTPMode            = GS_TP_FIXED_RR; // Take profit mode
 input double            InpSweepRR           = 2.0;    // TP for fixed RR
 input double            InpMinRR             = 1.5;    // Min RR for opposite-liquidity TP
@@ -202,6 +203,7 @@ int OnInit()
       sp.entryExpiryBars = InpEntryExpiryBars;
       sp.slBufferATR     = InpSLBufferATR;
       sp.maxSLPrice      = InpMaxSLPrice;
+      sp.maxSLATR        = InpMaxSLATR;
       sp.tpMode          = InpTPMode;
       sp.rr              = InpSweepRR;
       sp.minRR           = InpMinRR;
