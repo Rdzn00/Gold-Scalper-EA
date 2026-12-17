@@ -139,7 +139,7 @@ Selesai bila: indicator betul di chart (banding mata kasar dengan paras sebenar)
 ### Langkah (pelan dipersetujui 2026-12-16)
 | # | Siapa | Apa | Status |
 |---|---|---|---|
-| 3.1 | Claude | `SetupSweep.mqh` (SPEC §5A disemak) + `SetupDraw.mqh` + alert ditapis Gatekeeper + jurnal `SETUP` | 📝 kod ditulis |
+| 3.1 | Claude | `SetupSweep.mqh` (SPEC §5A disemak) + `SetupDraw.mqh` + alert ditapis Gatekeeper + jurnal `SETUP` | ✅ compile CLEAN; tester laju; peraturan sweep dilonggarkan (3 bar) |
 | 3.2 | Pemilik + Claude | Tester visual: semak 20–30 setup satu-satu, betulkan bug | ⬜ |
 | 3.3 | Claude | `SetupORB.mqh` (§5B, default OFF) + mod SEMI (butang AMBIL TRADE) + AUTO (tester/demo) | ⬜ |
 | 3.4 | Claude | `scripts/bt_report.py` (kira kriteria §8 dari jurnal tester) + panduan backtest BM | ⬜ |
