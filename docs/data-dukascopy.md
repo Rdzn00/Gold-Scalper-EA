@@ -11,8 +11,8 @@ python3 scripts/duka_fetch.py
 - Default: 2015-01-01 hingga 2024-12-31, BrokerGMTOffset 2 + DST US (sama macam EA).
 - Fail keluar terus ke `MQL5/Files/GoldScalper/duka/XAUUSD_duk_M1_<tahun>.csv`.
 - **Boleh berhenti dan sambung**: fail mentah disimpan dalam `duka/cache/`. Jalankan arahan sama sekali lagi, ia sambung dari tempat terakhir.
-- Masa: bergantung pada had kadar Dukascopy — mungkin 1–4 jam. Biarkan jalan (cth. malam).
-- Nak cepat separuh masa? `python3 scripts/duka_fetch.py --fixed-spread 35` (tak muat turun ASK, spread tetap 35 points).
+- Muat turun selari (12 serentak). Dukascopy hadkan kadar (±3 s setiap fail), jadi 10 tahun ±6,200 fail ≈ 5 jam.
+- **Disyorkan:** `python3 scripts/duka_fetch.py --fixed-spread 35` — BID sahaja, spread tetap 35 points (sedikit konservatif berbanding spread Dukascopy 31–36) → separuh fail, ±2.5 jam.
 - Cuba dulu sebulan: `python3 scripts/duka_fetch.py --from 2024-01-01 --to 2024-01-31`
 
 Lepas siap, cache boleh dipadam untuk jimat ruang: `rm -r ~/.mt5/drive_c/Program\ Files/MetaTrader\ 5/MQL5/Files/GoldScalper/duka/cache`

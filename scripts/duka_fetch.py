@@ -17,10 +17,12 @@ Output: one CSV per year of SERVER time, rows
 Server time = UTC + offset (+1h while US DST is active), the same rule as the EA's
 Sessions.mqh (BrokerGMTOffset + AutoDST).
 
-Downloads are cached (resumable): run it again after an interruption.
+Downloads run in parallel (--workers) and are cached (resumable): run it again
+after an interruption, already downloaded days are skipped.
 Standard library only.
 """
 import argparse
+import concurrent.futures
 import calendar
 import datetime as dt
 import lzma
@@ -54,12 +56,12 @@ def to_server(utc, offset, auto_dst):
     return utc + dt.timedelta(hours=offset + (1 if auto_dst and is_us_dst(utc) else 0))
 
 
-def fetch(url, path, pause, retries=8):
+def fetch(url, path, pause, retries=10):
     """Download url to path (cached). Returns raw bytes (b'' = no data that day)."""
     if os.path.exists(path):
         with open(path, "rb") as f:
             return f.read()
-    delay = 2.0
+    delay = 1.0
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -72,13 +74,13 @@ def fetch(url, path, pause, retries=8):
                 break
             if e.code in (429, 500, 502, 503, 504) and attempt < retries - 1:
                 time.sleep(delay)
-                delay = min(delay * 2, 120)
+                delay = min(delay * 2, 30)
                 continue
             raise
-        except (urllib.error.URLError, TimeoutError, ConnectionError):
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
             if attempt < retries - 1:
                 time.sleep(delay)
-                delay = min(delay * 2, 120)
+                delay = min(delay * 2, 30)
                 continue
             raise
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -115,7 +117,8 @@ def main():
     ap.add_argument("--point", type=float, default=0.01, help="broker point size, for spread in points")
     ap.add_argument("--fixed-spread", type=int, default=0,
                     help="use this spread (points) on every bar instead of Dukascopy ask-bid; 0 = real")
-    ap.add_argument("--pause", type=float, default=0.4, help="seconds between downloads (be polite)")
+    ap.add_argument("--pause", type=float, default=0.2, help="seconds each worker waits after a download")
+    ap.add_argument("--workers", type=int, default=12, help="parallel downloads (1-16)")
     ap.add_argument("--out", default=default_out, help="output folder (MQL5/Files/GoldScalper/duka)")
     ap.add_argument("--cache", default=None, help="raw .bi5 cache folder (default: <out>/cache)")
     args = ap.parse_args()
@@ -127,18 +130,57 @@ def main():
     need_ask = args.fixed_spread <= 0
 
     days = (d1 - d0).days + 1
-    rows_by_year = {}
+    sides = ("BID", "ASK") if need_ask else ("BID",)
+
+    def job(day, side):
+        url = URL.format(sym=args.symbol, y=day.year, m=day.month - 1, d=day.day, side=side)
+        path = os.path.join(cache, args.symbol, f"{day:%Y}", f"{day:%m}", f"{day:%d}_{side}.bi5")
+        return url, path
+
+    #--- 1. Download everything missing, in parallel (Saturdays: market closed all UTC day).
+    todo = []
+    for i in range(days):
+        day = d0 + dt.timedelta(days=i)
+        if day.weekday() == 5:
+            continue
+        for side in sides:
+            url, path = job(day, side)
+            if not os.path.exists(path):
+                todo.append((url, path))
+    total = len(todo)
+    print(f"{days} days, {total} file(s) to download ({args.workers} workers)")
     t_start = time.time()
-    day = d0
-    n = 0
-    while day <= d1:
-        n += 1
-        if day.weekday() != 5:   # Saturday: market closed all UTC day
+    done = 0
+    failed = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(16, args.workers))) as ex:
+        futs = [ex.submit(fetch, url, path, args.pause) for url, path in todo]
+        for fut in concurrent.futures.as_completed(futs):
+            done += 1
+            try:
+                fut.result()
+            except Exception as e:   # keep going; a re-run retries the missing files
+                failed += 1
+                if failed <= 5:
+                    print(f"\n  failed: {e}")
+            if done % 25 == 0 or done == total:
+                el = time.time() - t_start
+                eta = el / done * (total - done)
+                sys.stdout.write(f"\r{done}/{total} files  failed {failed}  elapsed {el/60:.1f} min  eta {eta/60:.1f} min   ")
+                sys.stdout.flush()
+    print()
+    if failed:
+        print(f"{failed} file(s) failed - run the same command again to fetch them, then the CSVs are written.")
+        return
+
+    #--- 2. Build the CSVs from the cache.
+    rows_by_year = {}
+    for i in range(days):
+        day = d0 + dt.timedelta(days=i)
+        if day.weekday() != 5:
             parts = {}
-            for side in (("BID", "ASK") if need_ask else ("BID",)):
-                url = URL.format(sym=args.symbol, y=day.year, m=day.month - 1, d=day.day, side=side)
-                path = os.path.join(cache, args.symbol, f"{day:%Y}", f"{day:%m}", f"{day:%d}_{side}.bi5")
-                parts[side] = parse(fetch(url, path, args.pause))
+            for side in sides:
+                url, path = job(day, side)
+                parts[side] = parse(fetch(url, path, 0))
             bid = parts["BID"]
             ask = parts.get("ASK", {})
             base = dt.datetime(day.year, day.month, day.day)
@@ -154,13 +196,6 @@ def main():
                 srv = to_server(base + dt.timedelta(seconds=sec), args.offset, not args.no_dst)
                 rows_by_year.setdefault(srv.year, []).append(
                     (srv, o, hi, lo, c, max(1, int(round(vol * 1000))), spread))
-        if n % 20 == 0 or day == d1:
-            el = time.time() - t_start
-            eta = el / n * (days - n)
-            sys.stdout.write(f"\r{day}  {n}/{days} days  elapsed {el/60:.1f} min  eta {eta/60:.1f} min   ")
-            sys.stdout.flush()
-        day += dt.timedelta(days=1)
-    print()
 
     for year in sorted(rows_by_year):
         rows = rows_by_year[year]
