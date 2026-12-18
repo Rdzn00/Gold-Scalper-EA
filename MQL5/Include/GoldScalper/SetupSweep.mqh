@@ -765,10 +765,10 @@ string CSetupSweep::Funnel(void) const
    const string perf = closed > 0 ? StringFormat("net %+.1fR, %.2fR/trade, PF %s, win %.0f%%", net, net / closed,
                                     m_cLoss > 0 ? DoubleToString(m_winR / m_cLoss, 2) : "inf",
                                     100.0 * m_cWin / closed) : "no closed trades";
-   const string cfg = StringFormat("[entry %s, RR %.1f, trend %s, maxSL %.1fATR/$%.1f, KZ %s, disp %.1f] ",
+   const string cfg = StringFormat("[entry %s, RR %.1f, trend %s, maxSL %.1fATR/$%.1f, KZ %s, disp %.1f, sweep %.1fATR] ",
                                    m_p.entryMode == GS_ENTRY_LIMIT_FVG ? "FVG" : (m_p.entryMode == GS_ENTRY_MARKET_BOS ? "BOS" : "RECLAIM"),
                                    m_p.rr, m_p.trendFilter ? "ON" : "off", m_p.maxSLATR, m_p.maxSLPrice,
-                                   m_p.killZoneOnly ? "only" : "all", m_p.dispBodyATR);
+                                   m_p.killZoneOnly ? "only" : "all", m_p.dispBodyATR, m_p.sweepMinATR);
    return cfg + StringFormat("sweeps %d -> reclaimed %d -> disp+BOS %d -> signals %d (bar data: win %d, loss %d, expired %d; %s) | "
                        "fails: no reclaim %d, closed back %d, no disp+BOS %d, no FVG %d, SL too big %d, "
                        "trend %d, no opposite liq %d, kill zone ended %d",
