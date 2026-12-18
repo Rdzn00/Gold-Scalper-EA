@@ -36,6 +36,23 @@ Rupa setup atas chart:
    - Tab **Journal** tester: setiap setup ada baris `GS Setup A BUY | Asia L ... swept | limit ... | SL ... | TP ...`, dan kesudahan `GS Setup A #n ...: WIN/LOSS/expired`.
 4. Ambil screenshot setup yang **nampak salah** dan hantar — aku betulkan peraturan/kod.
 
+### Pusingan akhir ORB (B1–B4)
+Strategy Tester: GoldScalperEA, XAUUSD.m, M5, **2025.01.02 – 2026.06.30**, model **1 minute OHLC**, tidak visual.
+Semua test: **Detect, draw and alert Setup A = false**, **Detect, draw and alert Setup B = true**. Input Setup B lain kekal default (window 90, SL 1.0, RR 2.0).
+
+| Test | Range start clock | Range start (HH:MM in that clock) | Range length (minutes) |
+|---|---|---|---|
+| B1 | New York | 09:30 | 15 |
+| B2 | New York | 09:30 | 30 |
+| B3 | London | 08:00 | 15 |
+| B4 | London | 08:00 | 30 |
+
+Baris funnel mesti tunjuk tetapan betul, cth. `[start 09:30 New York, 15 min, ...]`. Selepas keempat-empat siap:
+```bash
+cd ~/.mt5/drive_c/Program\ Files/MetaTrader\ 5/Tester
+for f in $(ls -t Agent-*/logs/*.log | head -2); do iconv -f UTF-16LE -t UTF-8 "$f"; done | grep "Setup B funnel\|Setup B diag" | tail -8
+```
+
 ### Yang belum ada (langkah seterusnya)
 - 3.3: ORB, mod SEMI (butang AMBIL TRADE) dan AUTO (order sebenar dalam tester/demo).
 - 3.4: `scripts/bt_report.py` + panduan backtest.

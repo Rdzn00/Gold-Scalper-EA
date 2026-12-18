@@ -11,6 +11,7 @@
 #include <GoldScalper/Risk.mqh>
 #include <GoldScalper/Sessions.mqh>
 #include <GoldScalper/NewsFilter.mqh>
+#include <GoldScalper/SetupORB.mqh>
 
 int g_pass = 0;
 int g_fail = 0;
@@ -70,6 +71,24 @@ void OnStart()
    Check("US DST off 2026.11.01 06:00 UTC", !CSessions::IsUsDst(T("2026.11.01 06:00")));
    Check("US DST on  2026.07.01", CSessions::IsUsDst(T("2026.07.01 12:00")));
    Check("US DST off 2026.12.16", !CSessions::IsUsDst(T("2026.12.16 12:00")));
+
+   // UK: BST from Sun 29 Mar 2026 01:00 UTC to Sun 25 Oct 2026 01:00 UTC (2025: 30 Mar - 26 Oct).
+   Check("UK DST off 2026.03.29 00:59 UTC", !CSessions::IsUkDst(T("2026.03.29 00:59")));
+   Check("UK DST on  2026.03.29 01:00 UTC",  CSessions::IsUkDst(T("2026.03.29 01:00")));
+   Check("UK DST on  2026.10.25 00:59 UTC",  CSessions::IsUkDst(T("2026.10.25 00:59")));
+   Check("UK DST off 2026.10.25 01:00 UTC", !CSessions::IsUkDst(T("2026.10.25 01:00")));
+   Check("UK DST on  2025.03.30 12:00", CSessions::IsUkDst(T("2025.03.30 12:00")));
+   Check("UK DST off 2025.10.26 12:00", !CSessions::IsUkDst(T("2025.10.26 12:00")));
+
+   // ORB start: NY 09:30 = 13:30 GMT in summer, 14:30 GMT in winter; London 08:00 = 07:00 / 08:00 GMT.
+   Check("ORB NY 09:30 July = 13:30 GMT",
+         CSetupORB::StartGmtMinute(GS_ORB_NEWYORK, 570, T("2025.07.01 00:00")) == 810);
+   Check("ORB NY 09:30 Jan = 14:30 GMT",
+         CSetupORB::StartGmtMinute(GS_ORB_NEWYORK, 570, T("2026.01.15 00:00")) == 870);
+   Check("ORB London 08:00 July = 07:00 GMT",
+         CSetupORB::StartGmtMinute(GS_ORB_LONDON, 480, T("2025.07.01 00:00")) == 420);
+   Check("ORB London 08:00 Jan = 08:00 GMT",
+         CSetupORB::StartGmtMinute(GS_ORB_LONDON, 480, T("2026.01.15 00:00")) == 480);
 
    CSessions s;
    string err = "";

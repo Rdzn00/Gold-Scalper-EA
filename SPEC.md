@@ -18,7 +18,7 @@ Sasaran pemilik: $25–50 sehari bila modal sepadan. EA tak menjanjikan ini — 
 | `Include/GoldScalper/Sessions.mqh` | Modul | Masa sesi & kill zone |
 | `Include/GoldScalper/Levels.mqh` | Modul | PDH/PDL, Asia H/L, swing H/L, ATR |
 | `Include/GoldScalper/SetupSweep.mqh` | Modul | Setup A: Sweep + Reclaim + Konfirmasi |
-| `Include/GoldScalper/SetupORB.mqh` | Modul | Setup B: NY Opening Range Breakout |
+| `Include/GoldScalper/SetupORB.mqh` | Modul | Setup B: Opening Range Breakout (NY / London) |
 | `Include/GoldScalper/Risk.mqh` | Modul | Kalkulator lot |
 | `Include/GoldScalper/TradeManager.mqh` | Modul | BE, partial, trailing |
 | `Include/GoldScalper/Gatekeeper.mqh` | Modul | Semua penapis & kunci harian |
@@ -64,8 +64,8 @@ Untuk sisi **BUY** (cermin untuk SELL):
 **Pengurusan trade** (BE/partial/trail) diuji ON vs OFF untuk setup **[baru]**.
 **Alert:** dalam `ALERT_ONLY`, setup sentiasa dilukis; Alert + notifikasi phone **hanya bila Gatekeeper OK** **[baru]**. Setup A tak hantar order sehingga lulus §8.
 
-### 5B. NY Opening Range Breakout (setup perbandingan)
-1. Range = high/low dari `ORB_Start` (13:30 GMT) selama `ORB_Minutes` (15).
+### 5B. Opening Range Breakout (setup perbandingan)
+1. Range = high/low dari `ORB_Start` selama `ORB_Minutes` (15). **[baru]** `ORB_Start` ikut **waktu tempatan** pasaran dengan DST: New York 09:30 (= 13:30 GMT musim panas, 14:30 GMT musim sejuk) atau London 08:00 (= 07:00 / 08:00 GMT). Dulu 13:30 GMT tetap — salah separuh tahun.
 2. Entry bila candle M5 **tutup** di luar range dalam `ORB_WindowMin` (90 minit).
 3. SL: sisi bertentangan range, atau `ATR × ORB_SL_ATR` jika lebih kecil. TP: `RR`.
 4. Maksimum 1 trade ORB sehari. Default **OFF** sehingga lulus §8.

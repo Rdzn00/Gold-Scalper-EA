@@ -95,9 +95,10 @@ input double            InpSweepRR           = 2.0;    // TP for fixed RR
 input double            InpMinRR             = 1.5;    // Min RR for opposite-liquidity TP
 input bool              InpTrendFilter       = false;  // Only with the H1 EMA50 trend (test ON vs OFF)
 
-input group "Setup B: NY Opening Range Breakout (comparison, default OFF)"
+input group "Setup B: Opening Range Breakout (comparison, default OFF)"
 input bool              InpOrbOn             = false;  // Detect, draw and alert Setup B
-input string            InpOrbStartGMT       = "13:30"; // Range start (GMT)
+input ENUM_GS_ORB_CLOCK InpOrbClock          = GS_ORB_NEWYORK; // Range start clock (DST handled)
+input string            InpOrbStart          = "09:30"; // Range start (HH:MM in that clock)
 input int               InpOrbMinutes        = 15;     // Range length (minutes)
 input int               InpOrbWindowMin      = 90;     // Breakout window after the range (minutes)
 input double            InpOrbSLATR          = 1.0;    // SL: range side, or this x ATR if closer
@@ -227,7 +228,8 @@ int OnInit()
    if(InpOrbOn)
      {
       GsOrbParams op;
-      op.startMin  = CSessions::ParseHHMM(InpOrbStartGMT);
+      op.clock     = InpOrbClock;
+      op.startMin  = CSessions::ParseHHMM(InpOrbStart);
       op.minutes   = InpOrbMinutes;
       op.windowMin = InpOrbWindowMin;
       op.slATR     = InpOrbSLATR;
