@@ -151,6 +151,8 @@ GsSweepSignal g_semi;             // SEMI: pending setup signal for the TAKE SET
 string        g_semiTag   = "";
 datetime      g_semiUntil = 0;
 bool          g_semiLive  = false;
+int           g_setupOrders = 0;  // SEMI / AUTO setup orders sent (tester summary)
+int           g_setupSkips  = 0;  // setup signals not taken
 
 //+------------------------------------------------------------------+
 int OnInit()
@@ -290,6 +292,9 @@ void OnDeinit(const int reason)
       Print("GS Setup B funnel: ", g_orb.Funnel());
       Print("GS Setup B diag: ", g_orb.Diagnostics());
      }
+   if(InpMode != GS_MODE_ALERT_ONLY && MQLInfoInteger(MQL_TESTER))
+      PrintFormat("GS SETUP orders: mode %s, sent %d, not taken %d (reasons in the lines 'GS SETUP_... not taken')",
+                  GsModeName(InpMode), g_setupOrders, g_setupSkips);
    g_sweep.Deinit();
    g_orb.Deinit();
    GssDeleteAll();
@@ -396,8 +401,13 @@ void SetupSignal(const GsSweepSignal &sig, const string tag, const bool live)
       Print(msg, ok ? "" : " | Gatekeeper: " + g_gate.FailedList() + " - no alert");
 
    //--- SEMI / AUTO: only when the Gatekeeper is OK, market-entry signals only.
-   if(!ok || InpMode == GS_MODE_ALERT_ONLY)
+   if(InpMode == GS_MODE_ALERT_ONLY)
       return;
+   if(!ok)
+     {
+      SetupSkip(sig, tag, sig.entry, 0.0, "Gatekeeper: " + g_gate.FailedList());
+      return;
+     }
    if(sig.entryMode == GS_ENTRY_LIMIT_FVG)
      {
       Print("GoldScalper: LIMIT_FVG signals are alert-only (no SEMI / AUTO orders).");
@@ -422,7 +432,8 @@ void SetupSignal(const GsSweepSignal &sig, const string tag, const bool live)
 //+------------------------------------------------------------------+
 void SetupSkip(const GsSweepSignal &sig, const string tag, const double price, const double lot, const string why)
   {
-   Print("GoldScalper: Setup ", tag, " #", sig.id, " not taken - ", why);
+   g_setupSkips++;
+   Print("GS SETUP_", tag, " #", sig.id, " not taken - ", why);
    GsJournalRow skip;
    CJournal::Reset(skip);
    skip.event = "SKIP";
@@ -516,7 +527,14 @@ bool SetupTrade(const GsSweepSignal &sig, const string tag, const bool isAuto)
          return false;
         }
      }
-   return SendMarket(isBuy, lr.lot, sig.sl, tp, "SETUP_" + tag, true, "", "setup " + sig.levelName);
+   const bool sent = SendMarket(isBuy, lr.lot, sig.sl, tp, "SETUP_" + tag, true, "", "setup " + sig.levelName);
+   if(sent)
+     {
+      g_setupOrders++;
+      PrintFormat("GS SETUP_%s #%d ORDER %s %.2f lot at ~%s | SL %s | TP %s (%.1fR)", tag, sig.id, isBuy ? "BUY" : "SELL",
+                  lr.lot, DoubleToString(entry, _Digits), DoubleToString(sig.sl, _Digits), DoubleToString(tp, _Digits), rr);
+     }
+   return sent;
   }
 
 //+------------------------------------------------------------------+
