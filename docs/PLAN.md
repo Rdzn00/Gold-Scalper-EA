@@ -139,7 +139,7 @@ Selesai bila: indicator betul di chart (banding mata kasar dengan paras sebenar)
 ### Langkah (pelan dipersetujui 2026-12-16)
 | # | Siapa | Apa | Status |
 |---|---|---|---|
-| 3.1 | Claude | `SetupSweep.mqh` (SPEC §5A disemak) + `SetupDraw.mqh` + alert ditapis Gatekeeper + jurnal `SETUP` | 📝 kod ditulis |
+| 3.1 | Claude | `SetupSweep.mqh` (SPEC §5A disemak) + `SetupDraw.mqh` + alert ditapis Gatekeeper + jurnal `SETUP` | ✅ compile CLEAN; tester laju; peraturan sweep dilonggarkan (3 bar) |
 | 3.2 | Pemilik + Claude | Tester visual: semak 20–30 setup satu-satu, betulkan bug | ⬜ |
 | 3.3 | Claude | `SetupORB.mqh` (§5B, default OFF) + mod SEMI (butang AMBIL TRADE) + AUTO (tester/demo) | ⬜ |
 | 3.4 | Claude | `scripts/bt_report.py` (kira kriteria §8 dari jurnal tester) + panduan backtest BM | ⬜ |
@@ -208,6 +208,9 @@ Turun pangkat serta-merta jika: drawdown live > drawdown backtest terburuk, atau
 | 2026-12-16 | Panel v2 terlalu kecil di laptop (chart ±575 px). Pemilik setuju **panel v3** (mock-up artboard "EA panel v3"): 760 × 460, dua lajur, teks 13–26 px. Kod `Panel.mqh` ditukar; logik EA tak berubah. |
 | 2026-12-16 | v3 terlalu besar. Pemilik pilih **panel v4** (mock-up "EA panel v4"): kad kompak ±296 × 320 + tab anak panah yang buka laci NEW ORDER. Kod ditukar; logik EA tak berubah. |
 | 2026-12-16 | Panel v4 compile CLEAN di laptop; pemilik puas hati dengan rupa dan laci order. |
+| 2026-12-17 | Ujian 3.1 (Nov–Dis 2026): 37 sweep → 21 reclaim → **0 signal** (12 batal "tutup balik", 8 tiada disp+BOS). Diubah: batal hanya bila tutup melepasi hujung sweep; `DispBodyATR` 1.0 → 0.7. Tester dipercepat (panel/timer). **Nota OOS:** Nov–Dis 2026 ialah out-of-sample — hanya kiraan funnel dilihat (tiada P/L). Mulai sekarang ujian pembangunan guna data **2025** sahaja. |
+| 2026-12-17 | IS 18 bulan (Jan 2025–Jun 2026), Setup A penuh: 556 sweep → 281 reclaim → 43 disp+BOS → **11 signal** (LIMIT_FVG) / 8 (MARKET_BOS). Terlalu jarang untuk diuji atau diguna. Keputusan: entry asas **MARKET_RECLAIM** jadi default (ukur edge corak asas dulu, tambah penapis hanya jika IS buktikan), had SL ikut ATR (4×) bukan $8, funnel tunjuk net R / PF anggaran. |
+| 2026-12-17 | **Setup A (corak asas) GAGAL saringan IS:** 183 trade / 18 bulan, selepas spread R/trade ≈ 0 untuk RR 1–3 (PF 0.96–1.03); pecahan sesi/paras cuma noise (±0.1R). Setup A kekal OFF untuk trading. Seterusnya: Setup B (ORB) dengan alat diagnostik sama (`RScore.mqh`). |
 | 2026-12-16 | **Fasa 1 SIAP** (menurut pemilik): ujian demo, tiga keadaan panel, trade dari laci order dan kunci kekal lepas restart semua OK. Jurnal belum disemak oleh Claude. Seterusnya: logo, kemudian Fasa 2. |
 | 2026-12-16 | Fasa 2 kod ditulis di `claude/fasa2`: `GoldMapper` (PDH/PDL, kotak Asia, kill zone, swing, berita), `NewsFilter` (kalendar MT5 live, `news.csv` dalam tester), Gatekeeper sekat 30 min sebelum/selepas berita USD impak tinggi, skrip `GS_NewsToCsv`, SelfTest 48 semakan. Menunggu compile & uji (`docs/fasa2-uji.md`). |
 | 2026-12-16 | Fasa 2 compile CLEAN di laptop: 5 fail (EA, GoldMapper, 3 skrip), 0 error, 0 warning. |

@@ -28,6 +28,7 @@
 #include <GoldScalper/TradeManager.mqh>
 #include <GoldScalper/Panel.mqh>
 #include <GoldScalper/SetupSweep.mqh>
+#include <GoldScalper/SetupORB.mqh>
 #include <GoldScalper/SetupDraw.mqh>
 
 //--- Inputs -----------------------------------------------------------
@@ -81,17 +82,26 @@ input bool              InpSweepKZOnly       = true;   // Only inside kill zones
 input double            InpSweepMinATR       = 0.3;    // Sweep: min depth beyond the level (x ATR)
 input int               InpReclaimBars       = 3;      // Reclaim: close back within N bars (sweep bar counts)
 input int               InpConfirmBars       = 6;      // Confirm: displacement + BOS within N bars after reclaim
-input double            InpDispBodyATR       = 1.0;    // Displacement: min body (x ATR)
-input ENUM_GS_SWEEP_ENTRY InpSweepEntry      = GS_ENTRY_LIMIT_FVG; // Entry type
+input double            InpDispBodyATR       = 0.7;    // Displacement: min body (x ATR)
+input ENUM_GS_SWEEP_ENTRY InpSweepEntry      = GS_ENTRY_MARKET_RECLAIM; // Entry type
 input double            InpFvgMinATR         = 0.1;    // FVG: min size (x ATR)
 input double            InpFvgEntryLevel     = 0.5;    // FVG entry level (0 = near edge, 0.5 = middle)
 input int               InpEntryExpiryBars   = 6;      // Limit valid for N bars (and only inside the kill zone)
 input double            InpSLBufferATR       = 0.2;    // SL buffer beyond the sweep extreme (x ATR)
-input double            InpMaxSLPrice        = 8.0;    // Max SL distance in price ($), else skip
+input double            InpMaxSLATR          = 4.0;    // Max SL distance (x ATR), else skip; 0 = off
+input double            InpMaxSLPrice        = 0.0;    // Max SL distance in price ($); 0 = off
 input ENUM_GS_TP_MODE   InpTPMode            = GS_TP_FIXED_RR; // Take profit mode
 input double            InpSweepRR           = 2.0;    // TP for fixed RR
 input double            InpMinRR             = 1.5;    // Min RR for opposite-liquidity TP
 input bool              InpTrendFilter       = false;  // Only with the H1 EMA50 trend (test ON vs OFF)
+
+input group "Setup B: NY Opening Range Breakout (comparison, default OFF)"
+input bool              InpOrbOn             = false;  // Detect, draw and alert Setup B
+input string            InpOrbStartGMT       = "13:30"; // Range start (GMT)
+input int               InpOrbMinutes        = 15;     // Range length (minutes)
+input int               InpOrbWindowMin      = 90;     // Breakout window after the range (minutes)
+input double            InpOrbSLATR          = 1.0;    // SL: range side, or this x ATR if closer
+input double            InpOrbRR             = 2.0;    // TP (RR)
 
 input group "Manual buttons"
 input ENUM_GS_MANUAL_SL InpManualSLMode      = GS_MANUAL_SL_SWING; // Manual SL mode
@@ -129,6 +139,8 @@ CGatekeeper   g_gate;
 CTradeManager g_tm;
 CPanel        g_panel;
 CSetupSweep   g_sweep;
+CSetupORB     g_orb;
+bool          g_panelOn = true;   // panel drawn (off in non-visual tests)
 
 //+------------------------------------------------------------------+
 int OnInit()
@@ -201,6 +213,7 @@ int OnInit()
       sp.entryExpiryBars = InpEntryExpiryBars;
       sp.slBufferATR     = InpSLBufferATR;
       sp.maxSLPrice      = InpMaxSLPrice;
+      sp.maxSLATR        = InpMaxSLATR;
       sp.tpMode          = InpTPMode;
       sp.rr              = InpSweepRR;
       sp.minRR           = InpMinRR;
@@ -210,13 +223,35 @@ int OnInit()
          Alert("GoldScalper: cannot start Setup A (indicator handles)");
          return INIT_FAILED;
         }
-      SweepWarmup();
      }
+   if(InpOrbOn)
+     {
+      GsOrbParams op;
+      op.startMin  = CSessions::ParseHHMM(InpOrbStartGMT);
+      op.minutes   = InpOrbMinutes;
+      op.windowMin = InpOrbWindowMin;
+      op.slATR     = InpOrbSLATR;
+      op.rr        = InpOrbRR;
+      if(op.startMin < 0 || !g_orb.Init(_Symbol, GetPointer(g_sessions), op))
+        {
+         Alert("GoldScalper: cannot start Setup B (check ORB start time HH:MM)");
+         return INIT_FAILED;
+        }
+     }
+   if(InpSweepOn || InpOrbOn)
+      SweepWarmup();
 
    // Drop per-position flags not touched for 30 days.
    GlobalVariablesDeleteAll(GsGvPrefix(), TimeCurrent() - 30 * 86400);
 
-   EventSetMillisecondTimer(500);
+   // In the Strategy Tester the timer runs on simulated time: every 0.5 s
+   // over months of history is millions of panel redraws. Non-visual tests
+   // have no panel at all; visual tests refresh once a simulated minute.
+   g_panelOn = InpShowPanel && (!MQLInfoInteger(MQL_TESTER) || MQLInfoInteger(MQL_VISUAL_MODE));
+   if(!MQLInfoInteger(MQL_TESTER))
+      EventSetMillisecondTimer(500);
+   else
+      EventSetTimer(60);
    RefreshAll(true);
    PrintFormat("GoldScalper started: mode %s, risk %.2f%% (cap %.1f%%), max lot %.2f, GMT offset now %+d",
                GsModeName(InpMode), g_risk.EffectiveRiskPct(), GS_HARD_MAX_RISK_PCT, InpMaxLot,
@@ -230,7 +265,18 @@ void OnDeinit(const int reason)
    EventKillTimer();
    g_panel.Destroy();
    g_levels.Deinit();
+   if(InpSweepOn && MQLInfoInteger(MQL_TESTER))
+     {
+      Print("GS Setup A funnel: ", g_sweep.Funnel());
+      Print("GS Setup A diag: ", g_sweep.Diagnostics());
+     }
+   if(InpOrbOn && MQLInfoInteger(MQL_TESTER))
+     {
+      Print("GS Setup B funnel: ", g_orb.Funnel());
+      Print("GS Setup B diag: ", g_orb.Diagnostics());
+     }
    g_sweep.Deinit();
+   g_orb.Deinit();
    GssDeleteAll();
   }
 
@@ -238,14 +284,20 @@ void OnDeinit(const int reason)
 void OnTick()
   {
    g_tm.OnTick();
-   if(InpSweepOn)
+   if(InpSweepOn || InpOrbOn)
      {
       static datetime lastM5 = 0;
       const datetime m5 = iTime(_Symbol, PERIOD_M5, 0);
       if(m5 != 0 && m5 != lastM5)
         {
          if(lastM5 != 0)
-            g_sweep.OnBar(iTime(_Symbol, PERIOD_M5, 1));
+           {
+            const datetime closed = iTime(_Symbol, PERIOD_M5, 1);
+            if(InpSweepOn)
+               g_sweep.OnBar(closed);
+            if(InpOrbOn)
+               g_orb.OnBar(closed);
+           }
          lastM5 = m5;
          SweepEvents(true);
         }
@@ -266,7 +318,10 @@ void SweepWarmup()
    const int n = CopyTime(_Symbol, PERIOD_M5, from, now, t);
    for(int i = 0; i < n - 1; i++)   // the last bar is still forming
      {
-      g_sweep.OnBar(t[i]);
+      if(InpSweepOn)
+         g_sweep.OnBar(t[i]);
+      if(InpOrbOn)
+         g_orb.OnBar(t[i]);
       SweepEvents(false);
      }
   }
@@ -279,54 +334,65 @@ void SweepEvents(const bool live)
   {
    GsSweepSignal sig;
    if(g_sweep.TakeNewSignal(sig))
-     {
-      GssDrawSignal(sig);
-      const string side = sig.isBuy ? "BUY" : "SELL";
-      const string how  = sig.entryMode == GS_ENTRY_LIMIT_FVG ? "limit" : "market";
-      const string msg  = StringFormat("GS Setup A %s | %s %s swept | %s %s | SL %s | TP %s (%.1fR)",
-                                       side, sig.levelName, DoubleToString(sig.level, _Digits), how,
-                                       DoubleToString(sig.entry, _Digits), DoubleToString(sig.sl, _Digits),
-                                       DoubleToString(sig.tp, _Digits), GssR(sig));
-      if(live)
-        {
-         g_gate.Refresh();
-         const bool ok = g_gate.CanEnter();
-         GsJournalRow row;
-         CJournal::Reset(row);
-         row.event = "SETUP";
-         row.source = "SETUP_A";
-         row.direction = side;
-         row.price = sig.entry;
-         row.sl = sig.sl;
-         row.tp = sig.tp;
-         row.gatekeeperOk = ok;
-         row.gatekeeperFailed = ok ? "" : g_gate.FailedList();
-         row.mode = GsModeName(InpMode);
-         row.note = sig.levelName + " " + how;
-         g_journal.Write(row);
-         if(ok && InpSweepNotify)
-           {
-            Alert(msg);
-            if(!MQLInfoInteger(MQL_TESTER) && TerminalInfoInteger(TERMINAL_NOTIFICATIONS_ENABLED))
-               SendNotification(msg);
-           }
-         else
-            Print(msg, ok ? "" : " | Gatekeeper: " + g_gate.FailedList() + " - no alert");
-        }
-     }
+      SetupSignal(sig, "A", live);
    if(g_sweep.TakeNewOutcome(sig))
+      SetupOutcome(sig, "A", live);
+   if(g_orb.TakeNewSignal(sig))
+      SetupSignal(sig, "B", live);
+   if(g_orb.TakeNewOutcome(sig))
+      SetupOutcome(sig, "B", live);
+  }
+
+//+------------------------------------------------------------------+
+void SetupSignal(const GsSweepSignal &sig, const string tag, const bool live)
+  {
+   GssDrawSignal(sig);
+   if(!live)
+      return;
+   const string side = sig.isBuy ? "BUY" : "SELL";
+   const string how  = sig.entryMode == GS_ENTRY_LIMIT_FVG ? "limit" : "market";
+   const string what = tag == "B" ? sig.levelName + " " + DoubleToString(sig.level, _Digits) + " breakout"
+                                  : sig.levelName + " " + DoubleToString(sig.level, _Digits) + " swept";
+   const string msg  = StringFormat("GS Setup %s %s | %s | %s %s | SL %s | TP %s (%.1fR)", tag, side, what, how,
+                                    DoubleToString(sig.entry, _Digits), DoubleToString(sig.sl, _Digits),
+                                    DoubleToString(sig.tp, _Digits), GssR(sig));
+   g_gate.Refresh();
+   const bool ok = g_gate.CanEnter();
+   GsJournalRow row;
+   CJournal::Reset(row);
+   row.event = "SETUP";
+   row.source = "SETUP_" + tag;
+   row.direction = side;
+   row.price = sig.entry;
+   row.sl = sig.sl;
+   row.tp = sig.tp;
+   row.gatekeeperOk = ok;
+   row.gatekeeperFailed = ok ? "" : g_gate.FailedList();
+   row.mode = GsModeName(InpMode);
+   row.note = sig.levelName + " " + how;
+   g_journal.Write(row);
+   if(ok && InpSweepNotify)
      {
-      GssDrawOutcome(sig);
-      if(live)
-        {
-         string out = "expired";
-         if(sig.outcome == GS_OUT_WIN)
-            out = StringFormat("WIN +%.1fR (bar data)", GssR(sig));
-         else if(sig.outcome == GS_OUT_LOSS)
-            out = "LOSS -1R (bar data)";
-         Print("GS Setup A #", sig.id, " ", sig.isBuy ? "BUY " : "SELL ", sig.levelName, ": ", out);
-        }
+      Alert(msg);
+      if(!MQLInfoInteger(MQL_TESTER) && TerminalInfoInteger(TERMINAL_NOTIFICATIONS_ENABLED))
+         SendNotification(msg);
      }
+   else
+      Print(msg, ok ? "" : " | Gatekeeper: " + g_gate.FailedList() + " - no alert");
+  }
+
+//+------------------------------------------------------------------+
+void SetupOutcome(const GsSweepSignal &sig, const string tag, const bool live)
+  {
+   GssDrawOutcome(sig);
+   if(!live)
+      return;
+   string out = "expired";
+   if(sig.outcome == GS_OUT_WIN)
+      out = StringFormat("WIN +%.1fR (bar data)", GssR(sig));
+   else if(sig.outcome == GS_OUT_LOSS)
+      out = "LOSS -1R (bar data)";
+   Print("GS Setup ", tag, " #", sig.id, " ", sig.isBuy ? "BUY " : "SELL ", sig.levelName, ": ", out);
   }
 
 //+------------------------------------------------------------------+
@@ -603,7 +669,7 @@ void RefreshAll(const bool force = false)
       g_journal.Write(row);
      }
 
-   if(!InpShowPanel)
+   if(!g_panelOn)
       return;
 
    const string   dot = PanelDot();

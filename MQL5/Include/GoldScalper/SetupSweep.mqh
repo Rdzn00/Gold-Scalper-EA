@@ -12,7 +12,8 @@
 //|  3. Confirmation within ConfirmBars bars after the reclaim:      |
 //|     a bullish displacement bar (body >= DispBodyATR x ATR) and   |
 //|     a close above the latest confirmed swing high (BOS).         |
-//|     A close back below the level cancels the setup.              |
+//|     A close below the sweep extreme cancels it (re-tests of the  |
+//|     level are allowed).                                          |
 //|  4. Entry: LIMIT in the FVG nearest the BOS (FVG >= FvgMinATR x  |
 //|     ATR; no FVG = no setup), or MARKET at the BOS close.         |
 //|  5. SL: sweep extreme - SL_BufferATR x ATR; skip if > MaxSL.     |
@@ -32,11 +33,13 @@
 
 #include <GoldScalper/Sessions.mqh>
 #include <GoldScalper/Levels.mqh>
+#include <GoldScalper/RScore.mqh>
 
 enum ENUM_GS_SWEEP_ENTRY
   {
    GS_ENTRY_LIMIT_FVG  = 0, // Limit in the FVG
-   GS_ENTRY_MARKET_BOS = 1  // Market at the BOS close
+   GS_ENTRY_MARKET_BOS = 1, // Market at the BOS close
+   GS_ENTRY_MARKET_RECLAIM = 2 // Market at the reclaim close (no displacement / BOS / FVG)
   };
 
 enum ENUM_GS_TP_MODE
@@ -60,7 +63,8 @@ struct GsSweepParams
    double              fvgEntryLevel;   // 0 = FVG edge nearest price, 0.5 = middle, 1 = far edge
    int                 entryExpiryBars;
    double              slBufferATR;
-   double              maxSLPrice;
+   double              maxSLPrice;      // max SL distance in price, 0 = off
+   double              maxSLATR;        // max SL distance in ATR, 0 = off
    ENUM_GS_TP_MODE     tpMode;
    double              rr;
    double              minRR;
@@ -141,15 +145,28 @@ private:
    bool              m_newSignal;
    bool              m_newOutcome;
    string            m_lastNote;    // why the last attempt failed (log)
+   int               m_cSweep;      // funnel counters (tester summary)
+   int               m_cReclaim;
+   int               m_cSignal;
+   int               m_cConfirm;    // reached displacement + BOS
+   int               m_cWin;
+   int               m_cLoss;
+   int               m_cExpired;
+   double            m_winR;        // sum of R of the wins (bar data)
+   int               m_cFail[8];    // no reclaim, closed back, no confirm, no FVG, SL, trend, no opposite liq, KZ end
+   CRScore           m_score;       // diagnostics: RR 1-3 and splits, after spread
 
    double            AtrAt(const datetime t) const;
    bool              TrendOk(const bool isBuy, const datetime t) const;
    void              BuildLevels(const datetime barTime);
    void              Fail(const string why);
    bool              Confirm(const MqlRates &r[], const int n, const double atr);
+   bool              BuildSignal(const double entry, const double fLo, const double fHi, const double atr,
+                                 const datetime barTime);
    int               IndexOf(const MqlRates &r[], const int n, const datetime t) const;
    double            LastSwing(const MqlRates &r[], const int n, const bool high) const;
    void              FollowUp(const MqlRates &bar);
+   void              AddShadow(void);
 
 public:
                      CSetupSweep(void);
@@ -166,15 +183,19 @@ public:
    bool              Current(GsSweepSignal &s) const;   // the pending / open signal, if any
    string            LastNote(void) const   { return m_lastNote; }
    string            Describe(void) const;              // short state for the panel / log
+   string            Funnel(void) const;                // counts: sweeps -> signals -> outcomes, fail reasons
+   string            Diagnostics(void) const;           // RR 1-3 and session / level split, after spread
   };
 
 //+------------------------------------------------------------------+
 CSetupSweep::CSetupSweep(void) : m_symbol(""), m_sessions(NULL), m_atr(INVALID_HANDLE), m_ema(INVALID_HANDLE),
    m_day(0), m_nLevels(0), m_state(GS_SW_IDLE), m_lvl(-1), m_extreme(0.0), m_sweepTime(0), m_barsSweep(0),
    m_reclaimTime(0), m_barsReclaim(0), m_disp(false), m_nextId(1), m_newSignal(false), m_newOutcome(false),
-   m_lastNote("")
+   m_lastNote(""), m_cSweep(0), m_cReclaim(0), m_cSignal(0), m_cConfirm(0), m_cWin(0), m_cLoss(0), m_cExpired(0), m_winR(0.0)
   {
    ZeroMemory(m_p);
+   ArrayInitialize(m_cFail, 0);
+   m_score.SetNames("London", "New York", "Asia", "PDH/PDL");
    m_sig.id = 0;
    m_sig.outcome = GS_OUT_NONE;
   }
@@ -279,6 +300,25 @@ void CSetupSweep::BuildLevels(const datetime barTime)
 //+------------------------------------------------------------------+
 void CSetupSweep::Fail(const string why)
   {
+   int c = -1;
+   if(StringFind(why, "no reclaim") == 0)
+      c = 0;
+   else if(StringFind(why, "closed back") == 0)
+      c = 1;
+   else if(StringFind(why, "no displacement") == 0)
+      c = 2;
+   else if(StringFind(why, "no FVG") == 0)
+      c = 3;
+   else if(StringFind(why, "SL") == 0)
+      c = 4;
+   else if(StringFind(why, "against") == 0)
+      c = 5;
+   else if(StringFind(why, "no opposite") == 0)
+      c = 6;
+   else if(StringFind(why, "kill zone") == 0)
+      c = 7;
+   if(c >= 0)
+      m_cFail[c]++;
    if(m_lvl >= 0 && m_lvl < m_nLevels)
      {
       m_levels[m_lvl].used = true;
@@ -338,6 +378,7 @@ bool CSetupSweep::Confirm(const MqlRates &r[], const int n, const double atr)
       return false;
    if(!m_disp)
       return false;
+   m_cConfirm++;
 
    // --- Entry
    const int iSweep = IndexOf(r, n, m_sweepTime);
@@ -370,6 +411,18 @@ bool CSetupSweep::Confirm(const MqlRates &r[], const int n, const double atr)
       entry = buy ? fHi - (fHi - fLo) * m_p.fvgEntryLevel : fLo + (fHi - fLo) * m_p.fvgEntryLevel;
      }
 
+   return BuildSignal(entry, fLo, fHi, atr, bar.time);
+  }
+
+//+------------------------------------------------------------------+
+//| SL / TP checks and the signal itself. Returns true when handled  |
+//| (signal out, or the attempt failed and was recorded).            |
+//+------------------------------------------------------------------+
+bool CSetupSweep::BuildSignal(const double entry, const double fLo, const double fHi, const double atr,
+                              const datetime barTime)
+  {
+   GsSweepLevel lv = m_levels[m_lvl];
+   const bool buy = lv.isLow;
    // --- SL / risk distance
    const double sl   = buy ? m_extreme - m_p.slBufferATR * atr : m_extreme + m_p.slBufferATR * atr;
    const double dist = buy ? entry - sl : sl - entry;
@@ -383,7 +436,12 @@ bool CSetupSweep::Confirm(const MqlRates &r[], const int n, const double atr)
       Fail(StringFormat("SL %.2f > max %.2f", dist, m_p.maxSLPrice));
       return true;
      }
-   if(!TrendOk(buy, bar.time))
+   if(m_p.maxSLATR > 0.0 && dist > m_p.maxSLATR * atr)
+     {
+      Fail(StringFormat("SL %.2f > %.1f ATR", dist, m_p.maxSLATR));
+      return true;
+     }
+   if(!TrendOk(buy, barTime))
      {
       Fail("against the H1 trend");
       return true;
@@ -425,14 +483,17 @@ bool CSetupSweep::Confirm(const MqlRates &r[], const int n, const double atr)
    m_sig.fvgLo       = fLo;
    m_sig.fvgHi       = fHi;
    m_sig.sweepTime   = m_sweepTime;
-   m_sig.confirmTime = bar.time;
-   m_sig.expiry      = bar.time + (datetime)((m_p.entryExpiryBars + 1) * PeriodSeconds(PERIOD_M5));
+   m_sig.confirmTime = barTime;
+   m_sig.expiry      = barTime + (datetime)((m_p.entryExpiryBars + 1) * PeriodSeconds(PERIOD_M5));
    m_sig.entryMode   = m_p.entryMode;
    m_sig.outcome     = GS_OUT_NONE;
    m_sig.outcomeTime = 0;
    m_levels[m_lvl].used = true;
    m_newSignal = true;
-   m_state = m_p.entryMode == GS_ENTRY_MARKET_BOS ? GS_SW_OPEN : GS_SW_PENDING;
+   m_cSignal++;
+   m_state = m_p.entryMode == GS_ENTRY_LIMIT_FVG ? GS_SW_PENDING : GS_SW_OPEN;
+   if(m_state == GS_SW_OPEN)
+      AddShadow();
    m_lastNote = "";
    return true;
   }
@@ -457,12 +518,17 @@ void CSetupSweep::FollowUp(const MqlRates &bar)
       else if(fill)
         {
          m_state = GS_SW_OPEN;
+         AddShadow();
          return;
         }
       else if(bar.time >= m_sig.expiry || (m_p.killZoneOnly && !inKz))
          m_sig.outcome = GS_OUT_EXPIRED;
       else
          return;
+      if(m_sig.outcome == GS_OUT_LOSS)
+         m_cLoss++;
+      else
+         m_cExpired++;
       m_sig.outcomeTime = bar.time;
       m_newOutcome = true;
       m_state = GS_SW_IDLE;
@@ -475,6 +541,14 @@ void CSetupSweep::FollowUp(const MqlRates &bar)
       if(!slHit && !tpHit)
          return;
       m_sig.outcome = slHit ? GS_OUT_LOSS : GS_OUT_WIN;   // both on one bar -> loss (conservative)
+      if(slHit)
+         m_cLoss++;
+      else
+        {
+         m_cWin++;
+         const double risk = MathAbs(m_sig.entry - m_sig.sl);
+         m_winR += risk > 0.0 ? MathAbs(m_sig.tp - m_sig.entry) / risk : 0.0;
+        }
       m_sig.outcomeTime = bar.time;
       m_newOutcome = true;
       m_state = GS_SW_IDLE;
@@ -492,7 +566,6 @@ void CSetupSweep::OnBar(const datetime barTime)
    if(n < 2 * m_p.swingLen + 5 || r[n - 1].time != barTime)
       return;
    MqlRates bar  = r[n - 1];
-   MqlRates prev = r[n - 2];
 
    //--- New server day: fresh levels, drop half-built setups.
    const datetime day = m_sessions.DayStart(barTime);
@@ -532,6 +605,8 @@ void CSetupSweep::OnBar(const datetime barTime)
         }
      }
 
+   m_score.OnBar(bar);
+
    //--- Signal already out: follow it on bar data.
    if(m_state == GS_SW_PENDING || m_state == GS_SW_OPEN)
      {
@@ -556,12 +631,17 @@ void CSetupSweep::OnBar(const datetime barTime)
          if(m_levels[k].used || barTime < m_levels[k].activeFrom)
             continue;
          const double px = m_levels[k].price;
-         const bool swept = m_levels[k].isLow
-                            ? (bar.low <= px - m_p.sweepMinATR * atr && prev.close > px)
-                            : (bar.high >= px + m_p.sweepMinATR * atr && prev.close < px);
+         // Price came from the other side: one of the 3 closes before this bar
+         // was beyond the level (a sweep often takes 2-3 bars).
+         bool cameFrom = false;
+         for(int j = n - 2; j >= n - 4 && j >= 0 && !cameFrom; j--)
+            cameFrom = m_levels[k].isLow ? r[j].close > px : r[j].close < px;
+         const bool swept = cameFrom && (m_levels[k].isLow ? bar.low <= px - m_p.sweepMinATR * atr
+                                                            : bar.high >= px + m_p.sweepMinATR * atr);
          if(!swept)
             continue;
          m_state = GS_SW_SWEPT;
+         m_cSweep++;
          m_lvl = k;
          m_extreme = m_levels[k].isLow ? bar.low : bar.high;
          m_sweepTime = barTime;
@@ -580,6 +660,13 @@ void CSetupSweep::OnBar(const datetime barTime)
          return;
         }
       const bool lowSide = m_levels[m_lvl].isLow;
+      // After the reclaim, a re-test of the level is allowed; a close beyond
+      // the sweep extreme means the sweep failed.
+      if(m_state == GS_SW_RECLAIM && (lowSide ? bar.close < m_extreme : bar.close > m_extreme))
+        {
+         Fail("closed back beyond the sweep extreme");
+         return;
+        }
       m_extreme = lowSide ? MathMin(m_extreme, bar.low) : MathMax(m_extreme, bar.high);
       if(m_state == GS_SW_SWEPT)
          m_barsSweep++;
@@ -596,8 +683,14 @@ void CSetupSweep::OnBar(const datetime barTime)
       if(buy ? bar.close > lv.price : bar.close < lv.price)
         {
          m_state = GS_SW_RECLAIM;
+         m_cReclaim++;
          m_reclaimTime = barTime;
          m_barsReclaim = 0;
+         if(m_p.entryMode == GS_ENTRY_MARKET_RECLAIM)
+           {
+            BuildSignal(bar.close, 0.0, 0.0, atr, barTime);
+            return;
+           }
         }
       else
         {
@@ -610,11 +703,6 @@ void CSetupSweep::OnBar(const datetime barTime)
    //--- 3. Confirmation
    if(m_state == GS_SW_RECLAIM)
      {
-      if(m_barsReclaim > 0 && (buy ? bar.close < lv.price : bar.close > lv.price))
-        {
-         Fail("closed back through the level");
-         return;
-        }
       const double body = buy ? bar.close - bar.open : bar.open - bar.close;
       if(body >= m_p.dispBodyATR * atr)
          m_disp = true;
@@ -650,6 +738,42 @@ bool CSetupSweep::Current(GsSweepSignal &s) const
       return false;
    s = m_sig;
    return true;
+  }
+
+//+------------------------------------------------------------------+
+void CSetupSweep::AddShadow(void)
+  {
+   string kz;
+   m_sessions.InKillZone(m_sig.confirmTime, kz);
+   const int catA = kz == "London" ? 0 : (kz == "New York" ? 1 : -1);
+   const int catB = StringFind(m_sig.levelName, "Asia") == 0 ? 0 : 1;
+   m_score.Add(m_sig.isBuy, m_sig.entry, m_sig.sl,
+               SymbolInfoInteger(m_symbol, SYMBOL_SPREAD) * SymbolInfoDouble(m_symbol, SYMBOL_POINT), catA, catB);
+  }
+
+//+------------------------------------------------------------------+
+string CSetupSweep::Diagnostics(void) const
+  {
+   return m_score.Report();
+  }
+
+//+------------------------------------------------------------------+
+string CSetupSweep::Funnel(void) const
+  {
+   const int closed = m_cWin + m_cLoss;
+   const double net = m_winR - m_cLoss;
+   const string perf = closed > 0 ? StringFormat("net %+.1fR, %.2fR/trade, PF %s, win %.0f%%", net, net / closed,
+                                    m_cLoss > 0 ? DoubleToString(m_winR / m_cLoss, 2) : "inf",
+                                    100.0 * m_cWin / closed) : "no closed trades";
+   const string cfg = StringFormat("[entry %s, RR %.1f, trend %s, maxSL %.1fATR/$%.1f, KZ %s, disp %.1f, sweep %.1fATR] ",
+                                   m_p.entryMode == GS_ENTRY_LIMIT_FVG ? "FVG" : (m_p.entryMode == GS_ENTRY_MARKET_BOS ? "BOS" : "RECLAIM"),
+                                   m_p.rr, m_p.trendFilter ? "ON" : "off", m_p.maxSLATR, m_p.maxSLPrice,
+                                   m_p.killZoneOnly ? "only" : "all", m_p.dispBodyATR, m_p.sweepMinATR);
+   return cfg + StringFormat("sweeps %d -> reclaimed %d -> disp+BOS %d -> signals %d (bar data: win %d, loss %d, expired %d; %s) | "
+                       "fails: no reclaim %d, closed back %d, no disp+BOS %d, no FVG %d, SL too big %d, "
+                       "trend %d, no opposite liq %d, kill zone ended %d",
+                       m_cSweep, m_cReclaim, m_cConfirm, m_cSignal, m_cWin, m_cLoss, m_cExpired, perf,
+                       m_cFail[0], m_cFail[1], m_cFail[2], m_cFail[3], m_cFail[4], m_cFail[5], m_cFail[6], m_cFail[7]);
   }
 
 //+------------------------------------------------------------------+
