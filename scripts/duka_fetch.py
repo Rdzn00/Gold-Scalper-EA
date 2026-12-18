@@ -72,7 +72,7 @@ def fetch(url, path, pause, retries=10):
             if e.code == 404:
                 data = b""
                 break
-            if e.code in (429, 500, 502, 503, 504) and attempt < retries - 1:
+            if e.code in (408, 425, 429, 500, 502, 503, 504) and attempt < retries - 1:
                 time.sleep(delay)
                 delay = min(delay * 2, 30)
                 continue
