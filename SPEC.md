@@ -29,8 +29,9 @@ Sasaran pemilik: $25–50 sehari bila modal sepadan. EA tak menjanjikan ini — 
 
 ## 3. Mod operasi (input `Mode`)
 - `ALERT_ONLY` (default): setup dikesan → lukis atas chart + `SendNotification` ke phone + `Alert`. Tiada order.
-- `SEMI`: macam ALERT_ONLY, tapi panel tunjuk butang "AMBIL TRADE" dengan entry/SL/TP/lot siap. Pemilik klik → EA letak **limit order** di paras entry setup (sama macam AUTO).
-- `AUTO`: EA buka order sendiri. Hanya untuk Strategy Tester dan demo sehingga pemilik putuskan lain.
+- `SEMI`: macam ALERT_ONLY, tapi laci order buka sendiri dan tunjuk butang **TAKE SETUP** (lot, SL, R, minit berbaki). Pemilik klik → EA hantar **market order** dengan SL setup. **[baru]** Butang sah `SetupValidMin` (10) minit; satu klik = satu cubaan.
+- `AUTO`: EA buka order sendiri. **[baru]** Hanya dalam Strategy Tester atau akaun **DEMO** (EA enggan mula di akaun lain).
+- **[baru]** Peraturan order setup (SEMI & AUTO): Gatekeeper mesti OK (lebih ketat dari butang manual); SL = SL setup (wajib); TP = R setup dikira dari harga semasa; tolak jika harga dah bergerak > `SetupMaxSlipR` (0.3) × jarak SL dari harga signal, jika SL bawah had minimum, atau jika EA dah ada posisi terbuka (`SetupOnePosition`); had keras 2% dan MaxLot disemak semula semasa hantar. Signal LIMIT_FVG kekal alert sahaja.
 
 Butang manual BUY/SELL di panel sentiasa ada: SL auto = swing terdekat (atau ATR × `ManualSL_ATR`), lot auto, TP = RR.
 Butang manual **tidak disekat** oleh Gatekeeper, termasuk semasa kunci harian: jika ada penapis gagal, EA tunjuk **amaran** (senarai penapis yang gagal) sebelum order dihantar, dan pemilik boleh teruskan. Peraturan keras tetap terpakai: SL wajib, risiko ≤ 2%, `MaxLot`. Jurnal rekod setiap trade yang diambil walaupun ada amaran.
@@ -106,6 +107,9 @@ Panel tunjuk checklist ✓/✕ dan status "BOLEH MASUK / JANGAN MASUK".
 - **[baru]** Selepas lulus: **forward test 1 bulan di demo** (mod AUTO) sebelum sebarang perbincangan akaun sebenar.
 - Setup gagal kekal OFF. Keputusan dalam BM: `docs/backtest-results.md` (dikira oleh `scripts/bt_report.py`).
 - Bandingkan: Sweep TrendFilter OFF vs ON · LIMIT_FVG vs MARKET_BOS · pengurusan trade ON vs OFF · Sweep vs ORB · kill zone vs semua sesi.
+
+### Data penyelidikan [baru]
+Sejarah broker bermula 2025-01-02 sahaja. Untuk menguji idea baru secara jujur, data M1 Dukascopy **2015–2024** diimport sebagai custom symbol `XAUUSD.duk` (`scripts/duka_fetch.py` + skrip `GS_ImportDuka`), dalam masa server broker, dengan spread Dukascopy setiap minit. Spesifikasi kontrak disalin dari `XAUUSD.m`. Panduan: `docs/data-dukascopy.md`. Data ini untuk penyelidikan; keputusan akhir tetap disahkan pada `XAUUSD.m` (IS → OOS sekali).
 
 ## 9. Fasa binaan
 1. **Fasa 1 — Asas:** scripts compile/deploy, Risk, Gatekeeper (tanpa berita), TradeManager, Panel dengan butang BUY/SELL manual, Journal. Uji di demo.

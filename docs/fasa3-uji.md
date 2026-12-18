@@ -53,6 +53,20 @@ cd ~/.mt5/drive_c/Program\ Files/MetaTrader\ 5/Tester
 for f in $(ls -t Agent-*/logs/*.log | head -2); do iconv -f UTF-16LE -t UTF-8 "$f"; done | grep "Setup B funnel\|Setup B diag" | tail -8
 ```
 
+### 3.3 — SEMI dan AUTO (uji mekanik, BUKAN strategi)
+Tiada setup yang lulus, jadi ini hanya menguji yang **paip order** berfungsi. Setup B (ORB) dipakai kerana ia beri signal hampir setiap hari.
+
+**A. AUTO dalam tester** (tidak visual, 1 minute OHLC, XAUUSD.m, 2025.01.02 – 2025.03.31):
+- Mode = **AUTO**, Detect Setup A = false, Detect Setup B = true (New York 09:30, 15 min).
+- Jangkaan: tab Journal ada `GS Setup B BUY|SELL ...` dan order `GS SETUP_B` dibuka dengan SL dan TP. Tab Results ada deal. Tiada order tanpa SL.
+- `journal.csv` (MQL5/Files/GoldScalper, folder tester) ada baris OPEN `SETUP_B`, atau SKIP dengan sebab (Gatekeeper, posisi dah ada, harga dah bergerak).
+
+**B. AUTO di akaun live = mesti DITOLAK:** pada akaun demo, ia jalan. (Jangan uji di akaun real; EA tetap enggan mula kerana semakan DEMO.)
+
+**C. SEMI di chart demo** (bila ada masa, semasa sesi NY):
+- Mode = **SEMI**, Setup B = true. Bila signal keluar (±09:45–11:00 waktu New York = 22:45–00:00 MYT musim sejuk), laci order buka sendiri dan butang emas **TAKE SETUP B · BUY/SELL lot** muncul.
+- Klik → dialog pengesahan → Yes → order dengan SL setup. Butang hilang lepas klik, atau lepas 10 minit.
+- Semasa LOCKED, butang tak berfungsi.
+
 ### Yang belum ada (langkah seterusnya)
-- 3.3: ORB, mod SEMI (butang AMBIL TRADE) dan AUTO (order sebenar dalam tester/demo).
 - 3.4: `scripts/bt_report.py` + panduan backtest.
