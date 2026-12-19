@@ -19,6 +19,7 @@ Sasaran pemilik: $25–50 sehari bila modal sepadan. EA tak menjanjikan ini — 
 | `Include/GoldScalper/Levels.mqh` | Modul | PDH/PDL, Asia H/L, swing H/L, ATR |
 | `Include/GoldScalper/SetupSweep.mqh` | Modul | Setup A: Sweep + Reclaim + Konfirmasi |
 | `Include/GoldScalper/SetupORB.mqh` | Modul | Setup B: Opening Range Breakout (NY / London) |
+| `Include/GoldScalper/SetupPullback.mqh` | Modul | Setup C: trend pullback H1 [baru] |
 | `Include/GoldScalper/Risk.mqh` | Modul | Kalkulator lot |
 | `Include/GoldScalper/TradeManager.mqh` | Modul | BE, partial, trailing |
 | `Include/GoldScalper/Gatekeeper.mqh` | Modul | Semua penapis & kunci harian |
@@ -70,6 +71,14 @@ Untuk sisi **BUY** (cermin untuk SELL):
 2. Entry bila candle M5 **tutup** di luar range dalam `ORB_WindowMin` (90 minit).
 3. SL: sisi bertentangan range, atau `ATR × ORB_SL_ATR` jika lebih kecil. TP: `RR`.
 4. Maksimum 1 trade ORB sehari. Default **OFF** sehingga lulus §8.
+
+### 5C. Trend pullback, intraday H1 [baru] (setup penyelidikan, default OFF)
+Dipersetujui pemilik 2026-12-19 selepas scalping M5 (5A, 5B) gagal atas data 2015–2022: spread memakan ±0.25R setiap trade bila SL ±1×ATR M5. Tujuan: SL lebih besar ($5–15), trade lebih jarang, kurang masa depan skrin.
+1. **Trend** (bar terakhir yang dah tutup pada H4 atau D1): close di atas EMA50 dan EMA50 lebih tinggi dari 3 bar lepas → naik (cermin untuk turun).
+2. **Pullback:** salah satu dari 5 bar H1 terakhir menyentuh EMA H1 (20 atau 50): low ≤ EMA (trend naik).
+3. **Pencetus:** bar H1 tutup melepasi high bar sebelumnya, di atas EMA, dan candle naik (close > open).
+4. **Entry:** market pada close itu. **SL:** low terendah 5 bar H1 − 0.2×ATR(H1). Jarak SL mesti 0.5–3.0×ATR(H1), jika tidak, tiada trade. **TP:** RR.
+5. Satu signal pada satu masa.
 
 ## 6. Risiko & pengurusan trade
 - Lot = (Baki × `RiskPercent`/100) ÷ (jarak SL dalam tick × nilai tick), bundar **ke bawah** ikut volume step. Jika < lot minimum → skip & log "risiko terlalu kecil".

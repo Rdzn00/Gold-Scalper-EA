@@ -71,6 +71,23 @@ cd ~/.mt5/drive_c/Program\ Files/MetaTrader\ 5/Tester
 for f in $(ls -t Agent-*/logs/*.log | head -2); do iconv -f UTF-16LE -t UTF-8 "$f"; done | grep "funnel\|diag" | tail -8
 ```
 
+### Pusingan E — Setup C trend pullback (XAUUSD.duk)
+Tetapan tester sama macam pusingan D: **XAUUSD.duk**, M5, **2015.01.01 – 2022.12.31**, 1 minute OHLC, deposit 2000, Mode = **ALERT_ONLY**, test trades = false.
+Semua test: Setup A = **false**, Setup B = **false**, **Detect, draw and alert Setup C = true**. Input Setup C lain kekal default.
+
+| Test | Trend timeframe | Pullback: H1 EMA |
+|---|---|---|
+| E1 | H4 | 20 |
+| E2 | D1 | 20 |
+| E3 | H4 | 50 |
+| E4 | D1 | 50 |
+
+Selepas keempat-empat siap:
+```bash
+cd ~/.mt5/drive_c/Program\ Files/MetaTrader\ 5/Tester
+iconv -f UTF-16LE -t UTF-8 "$(ls -t Agent-*/logs/*.log | head -1)" | grep "Setup C funnel\|Setup C diag" | tail -8
+```
+
 ### 3.3 — SEMI dan AUTO (uji mekanik, BUKAN strategi)
 Tiada setup yang lulus, jadi ini hanya menguji yang **paip order** berfungsi. Setup B (ORB) dipakai kerana ia beri signal hampir setiap hari.
 
