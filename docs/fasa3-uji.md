@@ -53,6 +53,24 @@ cd ~/.mt5/drive_c/Program\ Files/MetaTrader\ 5/Tester
 for f in $(ls -t Agent-*/logs/*.log | head -2); do iconv -f UTF-16LE -t UTF-8 "$f"; done | grep "Setup B funnel\|Setup B diag" | tail -8
 ```
 
+### Pusingan D — data Dukascopy (XAUUSD.duk)
+Strategy Tester: GoldScalperEA, **XAUUSD.duk**, M5, **2015.01.01 – 2022.12.31**, model **1 minute OHLC**, deposit 2000, tidak visual. Mode = **ALERT_ONLY**. Tester: open test trades automatically = **false**.
+
+| Test | Setup A | Setup B | Range start clock | Range start | Range length |
+|---|---|---|---|---|---|
+| D1 | false | true | New York | **08:30** | 15 |
+| D2 | false | true | New York | 09:30 | 15 |
+| D3 | false | true | **GMT** | **13:30** | 15 |
+| D4 | **true** | false | – | – | – |
+
+D4 (Setup A): Sweep min depth 0.3, Displacement 0.7, Max SL (x ATR) 0, Max SL ($) 0, Only with the H1 EMA50 trend = false, entry MARKET_RECLAIM.
+
+Selepas keempat-empat siap:
+```bash
+cd ~/.mt5/drive_c/Program\ Files/MetaTrader\ 5/Tester
+for f in $(ls -t Agent-*/logs/*.log | head -2); do iconv -f UTF-16LE -t UTF-8 "$f"; done | grep "funnel\|diag" | tail -8
+```
+
 ### 3.3 — SEMI dan AUTO (uji mekanik, BUKAN strategi)
 Tiada setup yang lulus, jadi ini hanya menguji yang **paip order** berfungsi. Setup B (ORB) dipakai kerana ia beri signal hampir setiap hari.
 
