@@ -31,6 +31,7 @@
 #include <GoldScalper/SetupORB.mqh>
 #include <GoldScalper/SetupPullback.mqh>
 #include <GoldScalper/SetupOB.mqh>
+#include <GoldScalper/SetupAsiaMR.mqh>
 #include <GoldScalper/SetupDraw.mqh>
 
 //--- Inputs -----------------------------------------------------------
@@ -129,6 +130,18 @@ input double            InpObMinSLATR        = 0.5;    // Min SL distance (x ATR
 input double            InpObMaxSLATR        = 3.0;    // Max SL distance (x ATR H1), else skip; 0 = off
 input double            InpObRR              = 2.0;    // TP (RR)
 
+input group "Setup E: Asia mean reversion, scalping M5 (research, default OFF)"
+input bool              InpMrOn              = false;  // Detect, draw and alert Setup E
+input string            InpMrStartGMT        = "00:00"; // Window start (GMT)
+input string            InpMrEndGMT          = "05:00"; // Window end (GMT)
+input int               InpMrBBPeriod        = 20;     // Bands: SMA period (M5 closes)
+input double            InpMrBBDev           = 2.0;    // Bands: standard deviations
+input double            InpMrSLATR           = 1.5;    // SL distance (x ATR M5)
+input int               InpMrMaxBars         = 24;     // Time exit after N M5 bars
+input bool              InpMrTrendFilter     = false;  // Skip when H1 is far from its EMA50
+input double            InpMrTrendMaxATR     = 1.0;    // Trend filter: max distance (x ATR H1)
+input int               InpMrStressPts       = 15;     // Research: extra cost for the stressed score (points)
+
 input group "Setup trading (SEMI button / AUTO orders)"
 input int               InpSetupValidMin     = 10;     // SEMI: TAKE SETUP button valid for N minutes
 input double            InpSetupMaxSlipR     = 0.3;    // Refuse if price moved more than this x SL distance from the signal
@@ -173,6 +186,7 @@ CSetupSweep   g_sweep;
 CSetupORB     g_orb;
 CSetupPullback g_pb;
 CSetupOB      g_ob;
+CSetupAsiaMR  g_mr;
 bool          g_panelOn = true;   // panel drawn (off in non-visual tests)
 GsSweepSignal g_semi;             // SEMI: pending setup signal for the TAKE SETUP button
 string        g_semiTag   = "";
@@ -193,7 +207,7 @@ int OnInit()
       Alert("GoldScalper: AUTO mode runs only in the Strategy Tester or on a DEMO account (CLAUDE.md rule 4).");
       return INIT_PARAMETERS_INCORRECT;
      }
-   if(InpMode != GS_MODE_ALERT_ONLY && !InpSweepOn && !InpOrbOn && !InpPbOn && !InpObOn)
+   if(InpMode != GS_MODE_ALERT_ONLY && !InpSweepOn && !InpOrbOn && !InpPbOn && !InpObOn && !InpMrOn)
       Print("GoldScalper: mode ", GsModeName(InpMode), " but no setup is ON - setup orders will never happen.");
    if(InpTestEntries && !MQLInfoInteger(MQL_TESTER))
       Print("GoldScalper: InpTestEntries works only in the Strategy Tester - ignored here.");
@@ -317,7 +331,25 @@ int OnInit()
          return INIT_FAILED;
         }
      }
-   if(InpSweepOn || InpOrbOn || InpPbOn || InpObOn)
+   if(InpMrOn)
+     {
+      GsMrParams mp;
+      mp.winStart    = CSessions::ParseHHMM(InpMrStartGMT);
+      mp.winEnd      = CSessions::ParseHHMM(InpMrEndGMT);
+      mp.bbPeriod    = InpMrBBPeriod;
+      mp.bbDev       = InpMrBBDev;
+      mp.slATR       = InpMrSLATR;
+      mp.maxBars     = InpMrMaxBars;
+      mp.trendFilter = InpMrTrendFilter;
+      mp.trendMaxATR = InpMrTrendMaxATR;
+      mp.stressPts   = InpMrStressPts;
+      if(mp.winStart < 0 || mp.winEnd < 0 || !g_mr.Init(_Symbol, GetPointer(g_sessions), mp))
+        {
+         Alert("GoldScalper: cannot start Setup E (check window HH:MM)");
+         return INIT_FAILED;
+        }
+     }
+   if(InpSweepOn || InpOrbOn || InpPbOn || InpObOn || InpMrOn)
       SweepWarmup();
 
    // Drop per-position flags not touched for 30 days.
@@ -364,6 +396,11 @@ void OnDeinit(const int reason)
       Print("GS Setup D funnel: ", g_ob.Funnel());
       Print("GS Setup D diag: ", g_ob.Diagnostics());
      }
+   if(InpMrOn && MQLInfoInteger(MQL_TESTER))
+     {
+      Print("GS Setup E funnel: ", g_mr.Funnel());
+      Print("GS Setup E diag: ", g_mr.Diagnostics());
+     }
    if(InpMode != GS_MODE_ALERT_ONLY && MQLInfoInteger(MQL_TESTER))
       PrintFormat("GS SETUP orders: mode %s, sent %d, not taken %d (reasons in the lines 'GS SETUP_... not taken')",
                   GsModeName(InpMode), g_setupOrders, g_setupSkips);
@@ -371,6 +408,7 @@ void OnDeinit(const int reason)
    g_orb.Deinit();
    g_pb.Deinit();
    g_ob.Deinit();
+   g_mr.Deinit();
    GssDeleteAll();
   }
 
@@ -378,7 +416,7 @@ void OnDeinit(const int reason)
 void OnTick()
   {
    g_tm.OnTick();
-   if(InpSweepOn || InpOrbOn || InpPbOn || InpObOn)
+   if(InpSweepOn || InpOrbOn || InpPbOn || InpObOn || InpMrOn)
      {
       static datetime lastM5 = 0;
       const datetime m5 = iTime(_Symbol, PERIOD_M5, 0);
@@ -395,6 +433,8 @@ void OnTick()
                g_pb.OnBar(closed);
             if(InpObOn)
                g_ob.OnBar(closed);
+            if(InpMrOn)
+               g_mr.OnBar(closed);
            }
          lastM5 = m5;
          SweepEvents(true);
@@ -424,6 +464,8 @@ void SweepWarmup()
          g_pb.OnBar(t[i]);
       if(InpObOn)
          g_ob.OnBar(t[i]);
+      if(InpMrOn)
+         g_mr.OnBar(t[i]);
       SweepEvents(false);
      }
   }
@@ -451,6 +493,10 @@ void SweepEvents(const bool live)
       SetupSignal(sig, "D", live);
    if(g_ob.TakeNewOutcome(sig))
       SetupOutcome(sig, "D", live);
+   if(g_mr.TakeNewSignal(sig))
+      SetupSignal(sig, "E", live);
+   if(g_mr.TakeNewOutcome(sig))
+      SetupOutcome(sig, "E", live);
   }
 
 //+------------------------------------------------------------------+
@@ -462,7 +508,7 @@ void SetupSignal(const GsSweepSignal &sig, const string tag, const bool live)
    const string side = sig.isBuy ? "BUY" : "SELL";
    const string how  = sig.entryMode == GS_ENTRY_LIMIT_FVG ? "limit" : "market";
    const string what = sig.levelName + " " + DoubleToString(sig.level, _Digits) +
-                       (tag == "B" ? " breakout" : (tag == "C" ? " pullback" : (tag == "D" ? " retest" : " swept")));
+                       (tag == "B" ? " breakout" : (tag == "C" ? " pullback" : (tag == "D" ? " retest" : (tag == "E" ? " band fade" : " swept"))));
    const string msg  = StringFormat("GS Setup %s %s | %s | %s %s | SL %s | TP %s (%.1fR)", tag, side, what, how,
                                     DoubleToString(sig.entry, _Digits), DoubleToString(sig.sl, _Digits),
                                     DoubleToString(sig.tp, _Digits), GssR(sig));

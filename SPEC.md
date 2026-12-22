@@ -21,6 +21,7 @@ Sasaran pemilik: $25–50 sehari bila modal sepadan. EA tak menjanjikan ini — 
 | `Include/GoldScalper/SetupORB.mqh` | Modul | Setup B: Opening Range Breakout (NY / London) |
 | `Include/GoldScalper/SetupPullback.mqh` | Modul | Setup C: trend pullback H1 [baru] |
 | `Include/GoldScalper/SetupOB.mqh` | Modul | Setup D: SMC order block retest H1 [baru] |
+| `Include/GoldScalper/SetupAsiaMR.mqh` | Modul | Setup E: mean reversion Asia M5 [baru] |
 | `Include/GoldScalper/Risk.mqh` | Modul | Kalkulator lot |
 | `Include/GoldScalper/TradeManager.mqh` | Modul | BE, partial, trailing |
 | `Include/GoldScalper/Gatekeeper.mqh` | Modul | Semua penapis & kunci harian |
@@ -89,6 +90,15 @@ Dipilih pemilik 2026-12-22 (pilihan A2) selepas membaca indikator *Smart Money C
 4. **Retest** (bar M5, sehingga 48 bar H1): buy limit di atas OB; SL = bawah OB − 0.2×ATR(H1). Batal bila tamat masa, pecah arah bertentangan, atau OB baru menggantikannya. Isi + kena SL dalam bar M5 yang sama = rugi.
 5. Jarak SL 0.5–3.0×ATR(H1), jika tidak, tiada trade. Satu trade pada satu masa. TP: RR.
 Nota: dalam SEMI/AUTO, signal dihantar selepas bar M5 yang menyentuh OB (market + semakan slip), bukan limit order sebenar.
+
+### 5E. Mean reversion sesi Asia, scalping M5 [baru] (setup penyelidikan, default OFF)
+Dipilih pemilik 2026-12-22: sebelum EA baru, saring satu idea scalping yang belum diuji. Bar M5 yang dah tutup sahaja.
+1. **Tetingkap:** bar tutup dalam 00:00–05:00 GMT (08:00–13:00 MYT).
+2. **Jalur:** SMA20 ± 2.0 × sisihan piawai 20 close terakhir.
+3. **Signal:** close di atas jalur atas → SELL; di bawah jalur bawah → BUY (kembali ke purata).
+4. **Penapis trend (pilihan):** langkau jika close H1 terakhir > 1.0×ATR(H1) dari EMA50 H1.
+5. **Entry:** market pada close. **TP:** SMA20 (tetap pada masa signal). **SL:** 1.5×ATR(M5). **Keluar masa:** selepas 24 bar M5 (2 jam). Satu trade pada satu masa.
+6. **Skor:** R sebenar setiap trade (TP = jarak ke purata), selepas spread data, dan sekali lagi dengan kos +15 points (spread Asia selalunya lebih lebar).
 
 ## 6. Risiko & pengurusan trade
 - Lot = (Baki × `RiskPercent`/100) ÷ (jarak SL dalam tick × nilai tick), bundar **ke bawah** ikut volume step. Jika < lot minimum → skip & log "risiko terlalu kecil".
