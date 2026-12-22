@@ -7,7 +7,7 @@
 **Toolkit MT5 untuk scalp XAUUSD M5 — dengan disiplin, bukan nasib.**
 
 ![Status](https://img.shields.io/badge/status-BETA-orange)
-![Fasa](https://img.shields.io/badge/fasa-1%20Asas-yellow)
+![Fasa](https://img.shields.io/badge/fasa-4%20Jurnal-yellow)
 ![Platform](https://img.shields.io/badge/platform-MetaTrader%205-blue)
 ![Simbol](https://img.shields.io/badge/simbol-XAUUSD.m%20M5-gold)
 ![Mod](https://img.shields.io/badge/mod%20default-ALERT__ONLY-green)
@@ -53,7 +53,7 @@
 ## 📍 Kita kat mana sekarang?
 
 ```
-[■■■□□□□□□□]  Fasa 0 ✅ siap → Fasa 1 — uji demo (compile CLEAN, SelfTest 35/35, panel v4)
+[■■■■■■■■□□]  Fasa 0–3 ✅ siap → Fasa 4 — laporan jurnal mingguan (trade manual)
 ```
 
 | Fasa | Apa | Status |
@@ -61,8 +61,8 @@
 | **0** | Persediaan: repo, laptop, data broker, jawab soalan terbuka | ✅ Siap |
 | **1** | Asas: Risk, Gatekeeper, TradeManager, Panel (butang BUY/SELL), Journal | ✅ Siap |
 | **2** | Mata: indicator GoldMapper + NewsFilter | ✅ Siap |
-| **3** | Setup Sweep & ORB + **backtest** | 🟡 3.1 kod ditulis — uji: [`docs/fasa3-uji.md`](docs/fasa3-uji.md) |
-| **4** | Alert phone + laporan jurnal mingguan | ⚪ Belum |
+| **3** | Setup + **backtest** (A sweep, B ORB, C pullback, D SMC OB), SEMI/AUTO, data Dukascopy | ✅ Siap — **tiada setup lulus**, semua OFF: [`docs/backtest-results.md`](docs/backtest-results.md) |
+| **4** | Alert phone + laporan jurnal mingguan | 🟡 Skrip ditulis — uji: [`docs/fasa4-uji.md`](docs/fasa4-uji.md) |
 
 Pelan terperinci & senarai semak: **[`docs/PLAN.md`](docs/PLAN.md)**
 
@@ -161,14 +161,19 @@ gold-scalper-ea/
 │   ├── fasa0-panduan.md   ← langkah persediaan laptop & MT5
 │   ├── fasa1-uji.md       ← cara uji Fasa 1 (EA, panel, Gatekeeper)
 │   ├── fasa2-uji.md       ← cara uji Fasa 2 (GoldMapper, berita, news.csv)
-│   ├── fasa3-uji.md       ← cara uji Fasa 3 (Setup A, backtest)
+│   ├── fasa3-uji.md       ← cara uji Fasa 3 (setup, backtest)
+│   ├── fasa4-uji.md       ← laporan jurnal mingguan
+│   ├── data-dukascopy.md  ← data 2015–2024 untuk penyelidikan
 │   ├── panel-v2/          ← panel v4 (kompak + laci order): spec, pasang font & uji
 │   ├── brand/             ← logo D1: SVG, PNG, animasi (SVG + GIF)
 │   ├── mockups/           ← gambar rupa EA + sumber HTML
-│   └── backtest-results.md  (Fasa 3)
+│   └── backtest-results.md  ← ringkasan keputusan Fasa 3
 ├── scripts/
 │   ├── compile.sh         ✅ compile semua + ringkasan log
-│   └── deploy.sh          ✅ salin ke folder MT5
+│   ├── deploy.sh          ✅ salin ke folder MT5
+│   ├── duka_fetch.py      ✅ muat turun data Dukascopy
+│   ├── journal_report.py  ✅ laporan jurnal mingguan (Fasa 4)
+│   └── test_journal_report.py  semakan sendiri laporan
 ├── tools/                 skrip Python (jurnal, news.csv)
 └── MQL5/                  ← cermin folder MQL5 dalam MT5
     ├── Experts/GoldScalper/     GoldScalperEA.mq5

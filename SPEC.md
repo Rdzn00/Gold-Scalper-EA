@@ -134,7 +134,7 @@ Sejarah broker bermula 2025-01-02 sahaja. Untuk menguji idea baru secara jujur, 
 1. **Fasa 1 — Asas:** scripts compile/deploy, Risk, Gatekeeper (tanpa berita), TradeManager, Panel dengan butang BUY/SELL manual, Journal. Uji di demo.
 2. **Fasa 2 — Mata:** GoldMapper indicator (PDH/PDL, Asia box, swing, zon) + NewsFilter.
 3. **Fasa 3 — Setup:** SetupSweep & SetupORB dalam mod ALERT_ONLY/SEMI/AUTO + backtest ikut §8.
-4. **Fasa 4 — Automasi:** alert phone ditapis Gatekeeper, laporan jurnal mingguan (skrip Python baca CSV → ringkasan win rate, RR, % ikut peraturan, untung ikut sesi/jam).
+4. **Fasa 4 — Automasi:** alert phone ditapis Gatekeeper, laporan jurnal mingguan (skrip Python baca CSV → ringkasan win rate, RR, % ikut peraturan, untung ikut sesi/jam). **[baru]** `scripts/journal_report.py`: juga kira trade yang langgar peraturan (amaran Gatekeeper, selepas LOCK, tanpa SL, risiko > rancangan, luar EA) dan hasilnya.
 
 ## 10. Rujukan visual
 Mock-up skrin MT5 dan phone dibuat dalam Claude (canvas "Gold Scalper Toolkit mockup"). Panel EA ikut susun atur itu: Trade Manager → Gatekeeper → Hari ini.
