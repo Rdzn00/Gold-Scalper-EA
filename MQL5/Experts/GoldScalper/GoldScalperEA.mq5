@@ -30,6 +30,7 @@
 #include <GoldScalper/SetupSweep.mqh>
 #include <GoldScalper/SetupORB.mqh>
 #include <GoldScalper/SetupPullback.mqh>
+#include <GoldScalper/SetupOB.mqh>
 #include <GoldScalper/SetupDraw.mqh>
 
 //--- Inputs -----------------------------------------------------------
@@ -118,6 +119,16 @@ input double            InpPbMinSLATR        = 0.5;    // Min SL distance (x ATR
 input double            InpPbMaxSLATR        = 3.0;    // Max SL distance (x ATR H1), else skip; 0 = off
 input double            InpPbRR              = 2.0;    // TP (RR)
 
+input group "Setup D: SMC order block retest, intraday H1 (research, default OFF)"
+input bool              InpObOn              = false;  // Detect, draw and alert Setup D
+input int               InpObPivotLen        = 20;     // Swing leg length (H1 bars)
+input bool              InpObChochOnly       = false;  // Trade only CHoCH breaks (else BOS + CHoCH)
+input int               InpObRetestBars      = 48;     // OB waits this many H1 bars for a retest
+input double            InpObSLBufferATR     = 0.2;    // SL beyond the OB (x ATR H1)
+input double            InpObMinSLATR        = 0.5;    // Min SL distance (x ATR H1), else skip
+input double            InpObMaxSLATR        = 3.0;    // Max SL distance (x ATR H1), else skip; 0 = off
+input double            InpObRR              = 2.0;    // TP (RR)
+
 input group "Setup trading (SEMI button / AUTO orders)"
 input int               InpSetupValidMin     = 10;     // SEMI: TAKE SETUP button valid for N minutes
 input double            InpSetupMaxSlipR     = 0.3;    // Refuse if price moved more than this x SL distance from the signal
@@ -161,6 +172,7 @@ CPanel        g_panel;
 CSetupSweep   g_sweep;
 CSetupORB     g_orb;
 CSetupPullback g_pb;
+CSetupOB      g_ob;
 bool          g_panelOn = true;   // panel drawn (off in non-visual tests)
 GsSweepSignal g_semi;             // SEMI: pending setup signal for the TAKE SETUP button
 string        g_semiTag   = "";
@@ -181,7 +193,7 @@ int OnInit()
       Alert("GoldScalper: AUTO mode runs only in the Strategy Tester or on a DEMO account (CLAUDE.md rule 4).");
       return INIT_PARAMETERS_INCORRECT;
      }
-   if(InpMode != GS_MODE_ALERT_ONLY && !InpSweepOn && !InpOrbOn && !InpPbOn)
+   if(InpMode != GS_MODE_ALERT_ONLY && !InpSweepOn && !InpOrbOn && !InpPbOn && !InpObOn)
       Print("GoldScalper: mode ", GsModeName(InpMode), " but no setup is ON - setup orders will never happen.");
    if(InpTestEntries && !MQLInfoInteger(MQL_TESTER))
       Print("GoldScalper: InpTestEntries works only in the Strategy Tester - ignored here.");
@@ -289,7 +301,23 @@ int OnInit()
          return INIT_FAILED;
         }
      }
-   if(InpSweepOn || InpOrbOn || InpPbOn)
+   if(InpObOn)
+     {
+      GsObParams obp;
+      obp.pivotLen    = InpObPivotLen;
+      obp.chochOnly   = InpObChochOnly;
+      obp.retestBars  = InpObRetestBars;
+      obp.slBufferATR = InpObSLBufferATR;
+      obp.minSLATR    = InpObMinSLATR;
+      obp.maxSLATR    = InpObMaxSLATR;
+      obp.rr          = InpObRR;
+      if(!g_ob.Init(_Symbol, obp))
+        {
+         Alert("GoldScalper: cannot start Setup D (indicators)");
+         return INIT_FAILED;
+        }
+     }
+   if(InpSweepOn || InpOrbOn || InpPbOn || InpObOn)
       SweepWarmup();
 
    // Drop per-position flags not touched for 30 days.
@@ -331,12 +359,18 @@ void OnDeinit(const int reason)
       Print("GS Setup C funnel: ", g_pb.Funnel());
       Print("GS Setup C diag: ", g_pb.Diagnostics());
      }
+   if(InpObOn && MQLInfoInteger(MQL_TESTER))
+     {
+      Print("GS Setup D funnel: ", g_ob.Funnel());
+      Print("GS Setup D diag: ", g_ob.Diagnostics());
+     }
    if(InpMode != GS_MODE_ALERT_ONLY && MQLInfoInteger(MQL_TESTER))
       PrintFormat("GS SETUP orders: mode %s, sent %d, not taken %d (reasons in the lines 'GS SETUP_... not taken')",
                   GsModeName(InpMode), g_setupOrders, g_setupSkips);
    g_sweep.Deinit();
    g_orb.Deinit();
    g_pb.Deinit();
+   g_ob.Deinit();
    GssDeleteAll();
   }
 
@@ -344,7 +378,7 @@ void OnDeinit(const int reason)
 void OnTick()
   {
    g_tm.OnTick();
-   if(InpSweepOn || InpOrbOn || InpPbOn)
+   if(InpSweepOn || InpOrbOn || InpPbOn || InpObOn)
      {
       static datetime lastM5 = 0;
       const datetime m5 = iTime(_Symbol, PERIOD_M5, 0);
@@ -359,6 +393,8 @@ void OnTick()
                g_orb.OnBar(closed);
             if(InpPbOn)
                g_pb.OnBar(closed);
+            if(InpObOn)
+               g_ob.OnBar(closed);
            }
          lastM5 = m5;
          SweepEvents(true);
@@ -386,6 +422,8 @@ void SweepWarmup()
          g_orb.OnBar(t[i]);
       if(InpPbOn)
          g_pb.OnBar(t[i]);
+      if(InpObOn)
+         g_ob.OnBar(t[i]);
       SweepEvents(false);
      }
   }
@@ -409,6 +447,10 @@ void SweepEvents(const bool live)
       SetupSignal(sig, "C", live);
    if(g_pb.TakeNewOutcome(sig))
       SetupOutcome(sig, "C", live);
+   if(g_ob.TakeNewSignal(sig))
+      SetupSignal(sig, "D", live);
+   if(g_ob.TakeNewOutcome(sig))
+      SetupOutcome(sig, "D", live);
   }
 
 //+------------------------------------------------------------------+
@@ -420,7 +462,7 @@ void SetupSignal(const GsSweepSignal &sig, const string tag, const bool live)
    const string side = sig.isBuy ? "BUY" : "SELL";
    const string how  = sig.entryMode == GS_ENTRY_LIMIT_FVG ? "limit" : "market";
    const string what = sig.levelName + " " + DoubleToString(sig.level, _Digits) +
-                       (tag == "B" ? " breakout" : (tag == "C" ? " pullback" : " swept"));
+                       (tag == "B" ? " breakout" : (tag == "C" ? " pullback" : (tag == "D" ? " retest" : " swept")));
    const string msg  = StringFormat("GS Setup %s %s | %s | %s %s | SL %s | TP %s (%.1fR)", tag, side, what, how,
                                     DoubleToString(sig.entry, _Digits), DoubleToString(sig.sl, _Digits),
                                     DoubleToString(sig.tp, _Digits), GssR(sig));

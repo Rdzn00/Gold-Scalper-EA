@@ -99,7 +99,7 @@ void GssDrawSignal(const GsSweepSignal &s)
         {
          ObjectSetInteger(0, box, OBJPROP_COLOR, GSS_CLR_FVG);
          ObjectSetInteger(0, box, OBJPROP_FILL, true);
-         GssCommon(box, "FVG " + DoubleToString(s.fvgLo, _Digits) + " - " + DoubleToString(s.fvgHi, _Digits));
+         GssCommon(box, (StringFind(s.levelName, "OB") == 0 ? "OB " : "FVG ") + DoubleToString(s.fvgLo, _Digits) + " - " + DoubleToString(s.fvgHi, _Digits));
         }
      }
    // entry / SL / TP
@@ -107,7 +107,7 @@ void GssDrawSignal(const GsSweepSignal &s)
           "Entry " + DoubleToString(s.entry, _Digits));
    GssSeg(GssName(s, "SL"), s.confirmTime, t2, s.sl, GSS_CLR_SL, STYLE_SOLID, 1, "SL " + DoubleToString(s.sl, _Digits));
    GssSeg(GssName(s, "TP"), s.confirmTime, t2, s.tp, GSS_CLR_TP, STYLE_SOLID, 1, "TP " + DoubleToString(s.tp, _Digits));
-   const string tag = StringFind(s.levelName, "ORB") == 0 ? "B " : (StringFind(s.levelName, "PB") == 0 ? "C " : "A ");
+   const string tag = StringFind(s.levelName, "ORB") == 0 ? "B " : (StringFind(s.levelName, "PB") == 0 ? "C " : (StringFind(s.levelName, "OB") == 0 ? "D " : "A "));
    GssText(GssName(s, "LBL"), s.confirmTime, s.tp, tag + side + dot + s.levelName + dot +
            DoubleToString(GssR(s), 1) + "R", GSS_CLR_TEXT, s.isBuy ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER);
   }

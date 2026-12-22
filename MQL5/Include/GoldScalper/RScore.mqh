@@ -52,6 +52,9 @@ public:
    void              Add(const bool isBuy, const double entry, const double sl, const double spreadPrice,
                          const int catA, const int catB);
    void              OnBar(const MqlRates &bar);
+   //--- A limit filled and stopped inside the same bar: a full loss now.
+   void              AddStopped(const double entry, const double sl, const double spreadPrice,
+                                const datetime when, const int catA, const int catB);
    int               Count(void) const { return m_n; }
    string            Report(void) const;
   };
@@ -100,6 +103,28 @@ void CRScore::Add(const bool isBuy, const double entry, const double sl, const d
    const int n = ArraySize(m_sh);
    ArrayResize(m_sh, n + 1, 16);
    m_sh[n] = sh;
+  }
+
+//+------------------------------------------------------------------+
+void CRScore::AddStopped(const double entry, const double sl, const double spreadPrice,
+                         const datetime when, const int catA, const int catB)
+  {
+   const double dist = MathAbs(entry - sl);
+   if(dist <= 0.0)
+      return;
+   GsShadow sh;
+   sh.isBuy = sl < entry;
+   sh.entry = entry;
+   sh.dist  = dist;
+   sh.costR = spreadPrice / dist;
+   sh.mfe   = 0.0;
+   sh.bars  = 0;
+   sh.catA  = catA;
+   sh.catB  = catB;
+   const datetime keep = m_barTime;
+   m_barTime = when;
+   Finalize(sh, true, -1.0);
+   m_barTime = keep;
   }
 
 //+------------------------------------------------------------------+

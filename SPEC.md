@@ -20,6 +20,7 @@ Sasaran pemilik: $25–50 sehari bila modal sepadan. EA tak menjanjikan ini — 
 | `Include/GoldScalper/SetupSweep.mqh` | Modul | Setup A: Sweep + Reclaim + Konfirmasi |
 | `Include/GoldScalper/SetupORB.mqh` | Modul | Setup B: Opening Range Breakout (NY / London) |
 | `Include/GoldScalper/SetupPullback.mqh` | Modul | Setup C: trend pullback H1 [baru] |
+| `Include/GoldScalper/SetupOB.mqh` | Modul | Setup D: SMC order block retest H1 [baru] |
 | `Include/GoldScalper/Risk.mqh` | Modul | Kalkulator lot |
 | `Include/GoldScalper/TradeManager.mqh` | Modul | BE, partial, trailing |
 | `Include/GoldScalper/Gatekeeper.mqh` | Modul | Semua penapis & kunci harian |
@@ -79,6 +80,15 @@ Dipersetujui pemilik 2026-12-19 selepas scalping M5 (5A, 5B) gagal atas data 201
 3. **Pencetus:** bar H1 tutup melepasi high bar sebelumnya, di atas EMA, dan candle naik (close > open).
 4. **Entry:** market pada close itu. **SL:** low terendah 5 bar H1 − 0.2×ATR(H1). Jarak SL mesti 0.5–3.0×ATR(H1), jika tidak, tiada trade. **TP:** RR.
 5. Satu signal pada satu masa.
+
+### 5D. SMC order block retest, intraday H1 [baru] (setup penyelidikan, default OFF)
+Dipilih pemilik 2026-12-22 (pilihan A2) selepas membaca indikator *Smart Money Concepts*. Kod sendiri (bukan salinan; indikator asal berlesen CC BY-NC-SA). Bar H1 yang dah tutup sahaja.
+1. **Swing:** bar `PivotLen` bar lepas ialah swing high jika high-nya melebihi semua high selepasnya; direkod bila leg bertukar turun (cermin untuk low).
+2. **Pecah struktur:** close melintas atas swing high yang belum dipecah → naik; **CHoCH** jika trend struktur sebelum ini turun, jika tidak **BOS**.
+3. **Order block:** antara bar swing dan bar pecah, bar dengan low terendah (naik); bar ≥ 2×ATR(200) diabaikan. Zon = high/low bar itu.
+4. **Retest** (bar M5, sehingga 48 bar H1): buy limit di atas OB; SL = bawah OB − 0.2×ATR(H1). Batal bila tamat masa, pecah arah bertentangan, atau OB baru menggantikannya. Isi + kena SL dalam bar M5 yang sama = rugi.
+5. Jarak SL 0.5–3.0×ATR(H1), jika tidak, tiada trade. Satu trade pada satu masa. TP: RR.
+Nota: dalam SEMI/AUTO, signal dihantar selepas bar M5 yang menyentuh OB (market + semakan slip), bukan limit order sebenar.
 
 ## 6. Risiko & pengurusan trade
 - Lot = (Baki × `RiskPercent`/100) ÷ (jarak SL dalam tick × nilai tick), bundar **ke bawah** ikut volume step. Jika < lot minimum → skip & log "risiko terlalu kecil".

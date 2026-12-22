@@ -88,6 +88,23 @@ cd ~/.mt5/drive_c/Program\ Files/MetaTrader\ 5/Tester
 iconv -f UTF-16LE -t UTF-8 "$(ls -t Agent-*/logs/*.log | head -1)" | grep "Setup C funnel\|Setup C diag" | tail -8
 ```
 
+### Pusingan F — Setup D SMC order block (XAUUSD.duk)
+Tetapan tester sama: **XAUUSD.duk**, M5, **2015.01.01 – 2022.12.31**, 1 minute OHLC, deposit 2000, Mode = **ALERT_ONLY**, test trades = false.
+Semua test: Setup A, B, C = **false**, **Detect, draw and alert Setup D = true**. Input Setup D lain kekal default.
+
+| Test | Swing leg length (H1 bars) | Trade only CHoCH breaks |
+|---|---|---|
+| F1 | 5 | false |
+| F2 | 20 | false |
+| F3 | 50 | false |
+| F4 | 20 | **true** |
+
+Selepas keempat-empat siap:
+```bash
+cd ~/.mt5/drive_c/Program\ Files/MetaTrader\ 5/Tester
+iconv -f UTF-16LE -t UTF-8 "$(ls -t Agent-*/logs/*.log | head -1)" | grep "Setup D funnel\|Setup D diag" | tail -8
+```
+
 ### 3.3 — SEMI dan AUTO (uji mekanik, BUKAN strategi)
 Tiada setup yang lulus, jadi ini hanya menguji yang **paip order** berfungsi. Setup B (ORB) dipakai kerana ia beri signal hampir setiap hari.
 
