@@ -58,6 +58,14 @@ if [[ -d "$img_dir" ]]; then
   done < <(find "$img_dir" -type f -name '*.ico' -print0)
 fi
 
+# Strategy Tester presets: MQL5/Profiles/Tester/*.set (third-party research tests)
+set_dir="$SRC/Profiles/Tester"
+if [[ -d "$set_dir" ]]; then
+  while IFS= read -r -d '' f; do
+    copy_file "$f" "$DST/Profiles/Tester/${f#"$set_dir/"}"
+  done < <(find "$set_dir" -maxdepth 1 -type f -name '*.set' -print0)
+fi
+
 # news.csv: seed it once, never overwrite the owner's edited copy.
 news_src="$SRC/Files/GoldScalper/news.csv"
 news_dst="$DST/Files/GoldScalper/news.csv"
