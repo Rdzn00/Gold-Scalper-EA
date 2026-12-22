@@ -24,6 +24,7 @@ private:
 
    static datetime   MakeTime(const int year, const int mon, const int day, const int hour);
    static int        NthSunday(const int year, const int mon, const int n);
+   static int        LastSunday(const int year, const int mon);
    static bool       InWindow(const int minute, const int start, const int end);
    int               GmtMinuteOfDay(const datetime server) const;
 
@@ -36,6 +37,7 @@ public:
 
    static int        ParseHHMM(const string text);     // "07:30" -> 450, -1 if invalid
    static bool       IsUsDst(const datetime utc);       // US daylight saving active?
+   static bool       IsUkDst(const datetime utc);       // UK summer time (BST) active?
 
    int               OffsetHours(const datetime server) const;
    datetime          ToGMT(const datetime server) const;
@@ -43,6 +45,8 @@ public:
    //--- Server time of `gmtMinute` (minutes of the GMT day) on the GMT
    //    date that falls in the middle of the server day `serverDay`.
    datetime          ServerAt(const datetime serverDay, const int gmtMinute) const;
+   //--- 00:00 GMT of the GMT date in the middle of the server day.
+   datetime          GmtDate(const datetime serverDay) const;
    datetime          DayStart(const datetime server) const; // 00:00 server time
    bool              InAsia(const datetime server) const;
    bool              InLondonKZ(const datetime server) const;
@@ -138,6 +142,29 @@ int CSessions::NthSunday(const int year, const int mon, const int n)
   }
 
 //+------------------------------------------------------------------+
+int CSessions::LastSunday(const int year, const int mon)
+  {
+   const int y = mon == 12 ? year + 1 : year;
+   const int m = mon == 12 ? 1 : mon + 1;
+   MqlDateTime last;
+   TimeToStruct(MakeTime(y, m, 1, 0) - 86400, last);   // last day of `mon`
+   return last.day - last.day_of_week;
+  }
+
+//+------------------------------------------------------------------+
+//| UK summer time: last Sunday of March 01:00 UTC until last Sunday |
+//| of October 01:00 UTC.                                            |
+//+------------------------------------------------------------------+
+bool CSessions::IsUkDst(const datetime utc)
+  {
+   MqlDateTime t;
+   TimeToStruct(utc, t);
+   const datetime start = MakeTime(t.year, 3, LastSunday(t.year, 3), 1);
+   const datetime end   = MakeTime(t.year, 10, LastSunday(t.year, 10), 1);
+   return utc >= start && utc < end;
+  }
+
+//+------------------------------------------------------------------+
 //| US DST: 2nd Sunday of March 02:00 EST (07:00 UTC) until          |
 //| 1st Sunday of November 02:00 EDT (06:00 UTC).                    |
 //+------------------------------------------------------------------+
@@ -174,11 +201,15 @@ datetime CSessions::FromGMT(const datetime gmt) const
   }
 
 //+------------------------------------------------------------------+
-datetime CSessions::ServerAt(const datetime serverDay, const int gmtMinute) const
+datetime CSessions::GmtDate(const datetime serverDay) const
   {
    const long mid = (long)ToGMT(DayStart(serverDay) + 12 * 3600);
-   const datetime gmtDay = (datetime)(mid - mid % 86400);
-   return FromGMT(gmtDay + (datetime)(gmtMinute * 60));
+   return (datetime)(mid - mid % 86400);
+  }
+
+datetime CSessions::ServerAt(const datetime serverDay, const int gmtMinute) const
+  {
+   return FromGMT(GmtDate(serverDay) + (datetime)(gmtMinute * 60));
   }
 
 //+------------------------------------------------------------------+

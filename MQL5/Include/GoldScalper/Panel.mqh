@@ -72,7 +72,8 @@ enum ENUM_GS_PANEL_ACTION
    GS_PA_RISK_05 = 3,
    GS_PA_RISK_1  = 4,
    GS_PA_RISK_2  = 5,
-   GS_PA_TOGGLE  = 6    // drawer tab: open / close the order panel
+   GS_PA_TOGGLE  = 6,   // drawer tab: open / close the order panel
+   GS_PA_SETUP   = 7    // SEMI: take the pending setup signal
   };
 
 struct GsPanelCell
@@ -118,6 +119,10 @@ struct GsPanelData
    string              sellSub;
    string              note;          // line under the buttons
    bool                noteWarn;      // red (not CLEARED) or grey
+   //--- SEMI: pending setup signal (button under BUY / SELL)
+   bool                setupLive;
+   string              setupTitle;    // "TAKE SETUP A · BUY 0.03"
+   string              setupSub;      // "SL 4312.50 · TP 4330.10 · 8 min"
   };
 
 //--- Integer min / max without double conversion.
@@ -274,6 +279,7 @@ public:
    void              OnChartChange(void);
    ENUM_GS_PANEL_ACTION HitTest(const string objName, const long x, const double y) const;
    void              Toggle(void)          { m_open = !m_open; m_lastHash = 0; }
+   void              Open(void)            { if(!m_open) { m_open = true; m_lastHash = 0; } }
    bool              IsOpen(void) const    { return m_open; }
    void              Destroy(void);
    string            FontsInfo(void) const { return m_fontUi + " / " + m_fontMono + " / " + m_fontHead; }
@@ -563,7 +569,8 @@ string CPanel::Serialize(const GsPanelData &d) const
               IntegerToString(d.streak) + "/" + IntegerToString(d.maxStreak) + "|" + d.lossText + "|" +
               DoubleToString(d.lossFrac, 3) + "|" + d.footLeft + "|" + d.footRight + (d.footRightWarn ? "!" : "") + "|" +
               (m_open ? "open|" + DoubleToString(d.riskPct, 2) + "|" + d.slLine + "|" + d.tpLine + "|" + d.manageLine + "|" +
-               d.buyLot + "|" + d.buySub + "|" + d.sellLot + "|" + d.sellSub + "|" + d.note + (d.noteWarn ? "!" : "")
+               d.buyLot + "|" + d.buySub + "|" + d.sellLot + "|" + d.sellSub + "|" + d.note + (d.noteWarn ? "!" : "") +
+               (d.setupLive ? "|S|" + d.setupTitle + "|" + d.setupSub : "")
                : "closed") + "|" + DoubleToString(m_scale, 3);
    for(int i = 0; i < 6; i++)
       s += "|" + d.cell[i].label + "=" + d.cell[i].value + ":" + IntegerToString((int)d.cell[i].state) +
@@ -741,7 +748,7 @@ void CPanel::DrawCard(const GsPanelData &d)
   }
 
 //+------------------------------------------------------------------+
-//| Order drawer: 264 x 218, to the right of the tab.                |
+//| Order drawer: 264 x 218 (280 with a SEMI setup), right of tab.   |
 //+------------------------------------------------------------------+
 void CPanel::DrawDrawer(const GsPanelData &d, const int x0)
   {
@@ -753,7 +760,7 @@ void CPanel::DrawDrawer(const GsPanelData &d, const int x0)
    const int  cw = cR - cx;                      // 234
    const double op = d.state == GS_PS_CLEARED ? 1.0 : (d.state == GS_PS_LOCKED ? 0.25 : 0.55);
 
-   Box(x0, 0, GS_DRAWER_W, 218, 12, Argb(GS_RGB_BG), Argb(GS_RGB_BG_BRD));
+   Box(x0, 0, GS_DRAWER_W, d.setupLive ? 280 : 218, 12, Argb(GS_RGB_BG), Argb(GS_RGB_BG_BRD));
 
    //--- Header: NEW ORDER + risk pills
    Txt(cx, 27, "NEW ORDER", 0, 12, FW_SEMIBOLD, cLabel, TA_LEFT | TA_VCENTER);
@@ -811,6 +818,18 @@ void CPanel::DrawDrawer(const GsPanelData &d, const int x0)
    //--- Note
    if(d.note != "")
       Txt((cx + cR) / 2, 196, d.note, 0, 11, FW_NORMAL, d.noteWarn ? Argb(0xFCA5A5) : cLabel, TA_CENTER | TA_VCENTER);
+
+   //--- SEMI: take the pending setup (gold, full width)
+   if(d.setupLive)
+     {
+      const int sy = 212;
+      Box(cx, sy, cw, 54, 9, Fade(Argb(GS_RGB_GOLD), op), 0);
+      Txt(cx + cw / 2, sy + 20, FitText(d.setupTitle, cw - 12, 0, 14, FW_BOLD), 0, 14, FW_BOLD,
+          Fade(Argb(0x1A1206), op), TA_CENTER | TA_VCENTER);
+      Txt(cx + cw / 2, sy + 38, FitText(d.setupSub, cw - 12, 1, 10, FW_NORMAL), 1, 10, FW_NORMAL,
+          Fade(Argb(0x3A2A08), op), TA_CENTER | TA_VCENTER);
+      AddHit(cx, sy, cw, 54, GS_PA_SETUP);
+     }
   }
 
 //+------------------------------------------------------------------+
@@ -831,7 +850,7 @@ ENUM_GS_PANEL_ACTION CPanel::HitTest(const string objName, const long x, const d
      {
       if(px >= m_hitX[i] && px < m_hitX[i] + m_hitW[i] && py >= m_hitY[i] && py < m_hitY[i] + m_hitH[i])
         {
-         if((m_hitA[i] == GS_PA_BUY || m_hitA[i] == GS_PA_SELL) && !m_buttonsLive)
+         if((m_hitA[i] == GS_PA_BUY || m_hitA[i] == GS_PA_SELL || m_hitA[i] == GS_PA_SETUP) && !m_buttonsLive)
             return GS_PA_NONE;
          return m_hitA[i];
         }

@@ -29,6 +29,8 @@
 #include <GoldScalper/Panel.mqh>
 #include <GoldScalper/SetupSweep.mqh>
 #include <GoldScalper/SetupORB.mqh>
+#include <GoldScalper/SetupPullback.mqh>
+#include <GoldScalper/SetupOB.mqh>
 #include <GoldScalper/SetupDraw.mqh>
 
 //--- Inputs -----------------------------------------------------------
@@ -95,13 +97,42 @@ input double            InpSweepRR           = 2.0;    // TP for fixed RR
 input double            InpMinRR             = 1.5;    // Min RR for opposite-liquidity TP
 input bool              InpTrendFilter       = false;  // Only with the H1 EMA50 trend (test ON vs OFF)
 
-input group "Setup B: NY Opening Range Breakout (comparison, default OFF)"
+input group "Setup B: Opening Range Breakout (comparison, default OFF)"
 input bool              InpOrbOn             = false;  // Detect, draw and alert Setup B
-input string            InpOrbStartGMT       = "13:30"; // Range start (GMT)
+input ENUM_GS_ORB_CLOCK InpOrbClock          = GS_ORB_NEWYORK; // Range start clock (DST handled)
+input string            InpOrbStart          = "09:30"; // Range start (HH:MM in that clock)
 input int               InpOrbMinutes        = 15;     // Range length (minutes)
 input int               InpOrbWindowMin      = 90;     // Breakout window after the range (minutes)
 input double            InpOrbSLATR          = 1.0;    // SL: range side, or this x ATR if closer
 input double            InpOrbRR             = 2.0;    // TP (RR)
+
+input group "Setup C: Trend pullback, intraday H1 (research, default OFF)"
+input bool              InpPbOn              = false;  // Detect, draw and alert Setup C
+input ENUM_GS_PB_TREND  InpPbTrendTF         = GS_PB_TREND_H4; // Trend timeframe (EMA close + slope)
+input int               InpPbTrendEMA        = 50;     // Trend EMA period
+input int               InpPbSlopeBars       = 3;      // Trend EMA slope: compare with N trend bars ago
+input int               InpPbEMA             = 20;     // Pullback: H1 EMA the price must touch
+input int               InpPbLookback        = 5;      // Pullback: touch within the last N H1 bars
+input int               InpPbSwingBars       = 5;      // SL: extreme of the last N H1 bars
+input double            InpPbSLBufferATR     = 0.2;    // SL buffer (x ATR H1)
+input double            InpPbMinSLATR        = 0.5;    // Min SL distance (x ATR H1), else skip
+input double            InpPbMaxSLATR        = 3.0;    // Max SL distance (x ATR H1), else skip; 0 = off
+input double            InpPbRR              = 2.0;    // TP (RR)
+
+input group "Setup D: SMC order block retest, intraday H1 (research, default OFF)"
+input bool              InpObOn              = false;  // Detect, draw and alert Setup D
+input int               InpObPivotLen        = 20;     // Swing leg length (H1 bars)
+input bool              InpObChochOnly       = false;  // Trade only CHoCH breaks (else BOS + CHoCH)
+input int               InpObRetestBars      = 48;     // OB waits this many H1 bars for a retest
+input double            InpObSLBufferATR     = 0.2;    // SL beyond the OB (x ATR H1)
+input double            InpObMinSLATR        = 0.5;    // Min SL distance (x ATR H1), else skip
+input double            InpObMaxSLATR        = 3.0;    // Max SL distance (x ATR H1), else skip; 0 = off
+input double            InpObRR              = 2.0;    // TP (RR)
+
+input group "Setup trading (SEMI button / AUTO orders)"
+input int               InpSetupValidMin     = 10;     // SEMI: TAKE SETUP button valid for N minutes
+input double            InpSetupMaxSlipR     = 0.3;    // Refuse if price moved more than this x SL distance from the signal
+input bool              InpSetupOnePosition  = true;   // Setup orders only when no EA position is open
 
 input group "Manual buttons"
 input ENUM_GS_MANUAL_SL InpManualSLMode      = GS_MANUAL_SL_SWING; // Manual SL mode
@@ -140,18 +171,30 @@ CTradeManager g_tm;
 CPanel        g_panel;
 CSetupSweep   g_sweep;
 CSetupORB     g_orb;
+CSetupPullback g_pb;
+CSetupOB      g_ob;
 bool          g_panelOn = true;   // panel drawn (off in non-visual tests)
+GsSweepSignal g_semi;             // SEMI: pending setup signal for the TAKE SETUP button
+string        g_semiTag   = "";
+datetime      g_semiUntil = 0;
+bool          g_semiLive  = false;
+int           g_setupOrders = 0;  // SEMI / AUTO setup orders sent (tester summary)
+int           g_setupSkips  = 0;  // setup signals not taken
 
 //+------------------------------------------------------------------+
 int OnInit()
   {
    string err;
 
-   if(AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_REAL && InpMode == GS_MODE_AUTO)
+   // AUTO only in the Strategy Tester or on a DEMO account (not real, not contest).
+   if(InpMode == GS_MODE_AUTO && !MQLInfoInteger(MQL_TESTER) &&
+      AccountInfoInteger(ACCOUNT_TRADE_MODE) != ACCOUNT_TRADE_MODE_DEMO)
      {
-      Alert("GoldScalper: AUTO mode is not allowed on a REAL account (CLAUDE.md rule 4).");
+      Alert("GoldScalper: AUTO mode runs only in the Strategy Tester or on a DEMO account (CLAUDE.md rule 4).");
       return INIT_PARAMETERS_INCORRECT;
      }
+   if(InpMode != GS_MODE_ALERT_ONLY && !InpSweepOn && !InpOrbOn && !InpPbOn && !InpObOn)
+      Print("GoldScalper: mode ", GsModeName(InpMode), " but no setup is ON - setup orders will never happen.");
    if(InpTestEntries && !MQLInfoInteger(MQL_TESTER))
       Print("GoldScalper: InpTestEntries works only in the Strategy Tester - ignored here.");
    if(_Period != PERIOD_M5)
@@ -227,7 +270,8 @@ int OnInit()
    if(InpOrbOn)
      {
       GsOrbParams op;
-      op.startMin  = CSessions::ParseHHMM(InpOrbStartGMT);
+      op.clock     = InpOrbClock;
+      op.startMin  = CSessions::ParseHHMM(InpOrbStart);
       op.minutes   = InpOrbMinutes;
       op.windowMin = InpOrbWindowMin;
       op.slATR     = InpOrbSLATR;
@@ -238,7 +282,42 @@ int OnInit()
          return INIT_FAILED;
         }
      }
-   if(InpSweepOn || InpOrbOn)
+   if(InpPbOn)
+     {
+      GsPbParams pp;
+      pp.trendTF     = InpPbTrendTF;
+      pp.trendEMA    = InpPbTrendEMA;
+      pp.slopeBars   = InpPbSlopeBars;
+      pp.pbEMA       = InpPbEMA;
+      pp.pbLookback  = InpPbLookback;
+      pp.swingBars   = InpPbSwingBars;
+      pp.slBufferATR = InpPbSLBufferATR;
+      pp.minSLATR    = InpPbMinSLATR;
+      pp.maxSLATR    = InpPbMaxSLATR;
+      pp.rr          = InpPbRR;
+      if(!g_pb.Init(_Symbol, GetPointer(g_sessions), pp))
+        {
+         Alert("GoldScalper: cannot start Setup C (indicators)");
+         return INIT_FAILED;
+        }
+     }
+   if(InpObOn)
+     {
+      GsObParams obp;
+      obp.pivotLen    = InpObPivotLen;
+      obp.chochOnly   = InpObChochOnly;
+      obp.retestBars  = InpObRetestBars;
+      obp.slBufferATR = InpObSLBufferATR;
+      obp.minSLATR    = InpObMinSLATR;
+      obp.maxSLATR    = InpObMaxSLATR;
+      obp.rr          = InpObRR;
+      if(!g_ob.Init(_Symbol, obp))
+        {
+         Alert("GoldScalper: cannot start Setup D (indicators)");
+         return INIT_FAILED;
+        }
+     }
+   if(InpSweepOn || InpOrbOn || InpPbOn || InpObOn)
       SweepWarmup();
 
    // Drop per-position flags not touched for 30 days.
@@ -275,8 +354,23 @@ void OnDeinit(const int reason)
       Print("GS Setup B funnel: ", g_orb.Funnel());
       Print("GS Setup B diag: ", g_orb.Diagnostics());
      }
+   if(InpPbOn && MQLInfoInteger(MQL_TESTER))
+     {
+      Print("GS Setup C funnel: ", g_pb.Funnel());
+      Print("GS Setup C diag: ", g_pb.Diagnostics());
+     }
+   if(InpObOn && MQLInfoInteger(MQL_TESTER))
+     {
+      Print("GS Setup D funnel: ", g_ob.Funnel());
+      Print("GS Setup D diag: ", g_ob.Diagnostics());
+     }
+   if(InpMode != GS_MODE_ALERT_ONLY && MQLInfoInteger(MQL_TESTER))
+      PrintFormat("GS SETUP orders: mode %s, sent %d, not taken %d (reasons in the lines 'GS SETUP_... not taken')",
+                  GsModeName(InpMode), g_setupOrders, g_setupSkips);
    g_sweep.Deinit();
    g_orb.Deinit();
+   g_pb.Deinit();
+   g_ob.Deinit();
    GssDeleteAll();
   }
 
@@ -284,7 +378,7 @@ void OnDeinit(const int reason)
 void OnTick()
   {
    g_tm.OnTick();
-   if(InpSweepOn || InpOrbOn)
+   if(InpSweepOn || InpOrbOn || InpPbOn || InpObOn)
      {
       static datetime lastM5 = 0;
       const datetime m5 = iTime(_Symbol, PERIOD_M5, 0);
@@ -297,6 +391,10 @@ void OnTick()
                g_sweep.OnBar(closed);
             if(InpOrbOn)
                g_orb.OnBar(closed);
+            if(InpPbOn)
+               g_pb.OnBar(closed);
+            if(InpObOn)
+               g_ob.OnBar(closed);
            }
          lastM5 = m5;
          SweepEvents(true);
@@ -322,6 +420,10 @@ void SweepWarmup()
          g_sweep.OnBar(t[i]);
       if(InpOrbOn)
          g_orb.OnBar(t[i]);
+      if(InpPbOn)
+         g_pb.OnBar(t[i]);
+      if(InpObOn)
+         g_ob.OnBar(t[i]);
       SweepEvents(false);
      }
   }
@@ -341,6 +443,14 @@ void SweepEvents(const bool live)
       SetupSignal(sig, "B", live);
    if(g_orb.TakeNewOutcome(sig))
       SetupOutcome(sig, "B", live);
+   if(g_pb.TakeNewSignal(sig))
+      SetupSignal(sig, "C", live);
+   if(g_pb.TakeNewOutcome(sig))
+      SetupOutcome(sig, "C", live);
+   if(g_ob.TakeNewSignal(sig))
+      SetupSignal(sig, "D", live);
+   if(g_ob.TakeNewOutcome(sig))
+      SetupOutcome(sig, "D", live);
   }
 
 //+------------------------------------------------------------------+
@@ -351,8 +461,8 @@ void SetupSignal(const GsSweepSignal &sig, const string tag, const bool live)
       return;
    const string side = sig.isBuy ? "BUY" : "SELL";
    const string how  = sig.entryMode == GS_ENTRY_LIMIT_FVG ? "limit" : "market";
-   const string what = tag == "B" ? sig.levelName + " " + DoubleToString(sig.level, _Digits) + " breakout"
-                                  : sig.levelName + " " + DoubleToString(sig.level, _Digits) + " swept";
+   const string what = sig.levelName + " " + DoubleToString(sig.level, _Digits) +
+                       (tag == "B" ? " breakout" : (tag == "C" ? " pullback" : (tag == "D" ? " retest" : " swept")));
    const string msg  = StringFormat("GS Setup %s %s | %s | %s %s | SL %s | TP %s (%.1fR)", tag, side, what, how,
                                     DoubleToString(sig.entry, _Digits), DoubleToString(sig.sl, _Digits),
                                     DoubleToString(sig.tp, _Digits), GssR(sig));
@@ -379,12 +489,150 @@ void SetupSignal(const GsSweepSignal &sig, const string tag, const bool live)
      }
    else
       Print(msg, ok ? "" : " | Gatekeeper: " + g_gate.FailedList() + " - no alert");
+
+   //--- SEMI / AUTO: only when the Gatekeeper is OK, market-entry signals only.
+   if(InpMode == GS_MODE_ALERT_ONLY)
+      return;
+   if(!ok)
+     {
+      SetupSkip(sig, tag, sig.entry, 0.0, "Gatekeeper: " + g_gate.FailedList());
+      return;
+     }
+   if(sig.entryMode == GS_ENTRY_LIMIT_FVG)
+     {
+      Print("GoldScalper: LIMIT_FVG signals are alert-only (no SEMI / AUTO orders).");
+      return;
+     }
+   if(InpMode == GS_MODE_AUTO)
+     {
+      SetupTrade(sig, tag, true);
+      RefreshAll(true);
+     }
+   else
+     {
+      g_semi      = sig;
+      g_semiTag   = tag;
+      g_semiUntil = TimeCurrent() + (datetime)((InpSetupValidMin > 1 ? InpSetupValidMin : 1) * 60);
+      g_semiLive  = true;
+      g_panel.Open();
+      RefreshAll(true);
+     }
+  }
+
+//+------------------------------------------------------------------+
+void SetupSkip(const GsSweepSignal &sig, const string tag, const double price, const double lot, const string why)
+  {
+   g_setupSkips++;
+   Print("GS SETUP_", tag, " #", sig.id, " not taken - ", why);
+   GsJournalRow skip;
+   CJournal::Reset(skip);
+   skip.event = "SKIP";
+   skip.source = "SETUP_" + tag;
+   skip.direction = sig.isBuy ? "BUY" : "SELL";
+   skip.lot = lot;
+   skip.price = price;
+   skip.sl = sig.sl;
+   skip.tp = sig.tp;
+   skip.note = why;
+   skip.mode = GsModeName(InpMode);
+   g_journal.Write(skip);
+  }
+
+bool HasEaPosition(void)
+  {
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+      if(PositionGetTicket(i) > 0 && PositionGetString(POSITION_SYMBOL) == _Symbol &&
+         PositionGetInteger(POSITION_MAGIC) == InpMagic)
+         return true;
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//| SEMI (button) / AUTO: market order for a setup signal.           |
+//| SL = the setup's SL (mandatory); TP keeps the setup's R multiple |
+//| from the fresh price. Gatekeeper, slip, min SL, risk cap and     |
+//| MaxLot are all checked; SendMarket re-checks the hard caps.      |
+//+------------------------------------------------------------------+
+bool SetupTrade(const GsSweepSignal &sig, const string tag, const bool isAuto)
+  {
+   if(InpMode == GS_MODE_ALERT_ONLY)
+      return false;   // never from ALERT_ONLY
+   if(isAuto && InpMode != GS_MODE_AUTO)
+      return false;
+   g_gate.Refresh();
+   const bool isBuy = sig.isBuy;
+   const double entry = isBuy ? SymbolInfoDouble(_Symbol, SYMBOL_ASK) : SymbolInfoDouble(_Symbol, SYMBOL_BID);
+   if(!g_gate.CanEnter())
+     {
+      SetupSkip(sig, tag, entry, 0.0, "Gatekeeper: " + g_gate.FailedList());
+      return false;
+     }
+   if(InpSetupOnePosition && HasEaPosition())
+     {
+      SetupSkip(sig, tag, entry, 0.0, "an EA position is already open");
+      return false;
+     }
+   if(sig.sl <= 0.0)
+     {
+      SetupSkip(sig, tag, entry, 0.0, "no SL");
+      return false;
+     }
+   const double sigDist = MathAbs(sig.entry - sig.sl);
+   const double dist    = isBuy ? entry - sig.sl : sig.sl - entry;
+   if(sigDist <= 0.0 || dist <= 0.0)
+     {
+      SetupSkip(sig, tag, entry, 0.0, "price is beyond the SL");
+      return false;
+     }
+   if(MathAbs(entry - sig.entry) > InpSetupMaxSlipR * sigDist)
+     {
+      SetupSkip(sig, tag, entry, 0.0, StringFormat("price moved %s from the signal (max %.1f x SL)",
+                DoubleToString(MathAbs(entry - sig.entry), _Digits), InpSetupMaxSlipR));
+      return false;
+     }
+   if(dist < MinSLDistanceNow())
+     {
+      SetupSkip(sig, tag, entry, 0.0, "SL too close (min SL distance)");
+      return false;
+     }
+   GsLotResult lr;
+   CRisk::ResetResult(lr);
+   if(!g_risk.CalcLot(dist, lr))
+     {
+      SetupSkip(sig, tag, entry, 0.0, lr.reason);
+      return false;
+     }
+   const double rr = GssR(sig) > 0.0 ? GssR(sig) : InpRR;
+   const double tp = isBuy ? entry + rr * dist : entry - rr * dist;
+
+   if(!isAuto && !MQLInfoInteger(MQL_TESTER) && InpConfirmManual)
+     {
+      const string msg = StringFormat("SETUP %s %s %s %.2f lot\nEntry ~%s\nSL %s (setup)\nTP %s (%.1fR)\nRisiko %s %s (%.2f%%)",
+                                      tag, isBuy ? "BUY" : "SELL", _Symbol, lr.lot, DoubleToString(entry, _Digits),
+                                      DoubleToString(sig.sl, _Digits), DoubleToString(tp, _Digits), rr,
+                                      GsMoney(lr.riskMoney), AccountInfoString(ACCOUNT_CURRENCY), lr.riskPct);
+      if(MessageBox(msg, "Gold Scalper", MB_YESNO | MB_ICONQUESTION) != IDYES)
+        {
+         SetupSkip(sig, tag, entry, lr.lot, "dibatalkan oleh pemilik");
+         return false;
+        }
+     }
+   const bool sent = SendMarket(isBuy, lr.lot, sig.sl, tp, "SETUP_" + tag, true, "", "setup " + sig.levelName);
+   if(sent)
+     {
+      g_setupOrders++;
+      PrintFormat("GS SETUP_%s #%d ORDER %s %.2f lot at ~%s | SL %s | TP %s (%.1fR)", tag, sig.id, isBuy ? "BUY" : "SELL",
+                  lr.lot, DoubleToString(entry, _Digits), DoubleToString(sig.sl, _Digits), DoubleToString(tp, _Digits), rr);
+     }
+   return sent;
   }
 
 //+------------------------------------------------------------------+
 void SetupOutcome(const GsSweepSignal &sig, const string tag, const bool live)
   {
    GssDrawOutcome(sig);
+   if(g_semiLive && g_semiTag == tag && g_semi.id == sig.id)
+      g_semiLive = false;   // the setup already hit its SL / TP on bar data
    if(!live)
       return;
    string out = "expired";
@@ -850,6 +1098,28 @@ void RefreshAll(const bool force = false)
       d.note = "Trading locked for this session";
       d.noteWarn = true;
      }
+   //--- SEMI: TAKE SETUP button
+   d.setupLive = false;
+   d.setupTitle = "";
+   d.setupSub = "";
+   if(g_semiLive && TimeCurrent() >= g_semiUntil)
+      g_semiLive = false;
+   if(g_semiLive && InpMode == GS_MODE_SEMI)
+     {
+      const bool sb = g_semi.isBuy;
+      const double se = sb ? ask : bid;
+      const double sd = sb ? se - g_semi.sl : g_semi.sl - se;
+      GsLotResult slr;
+      CRisk::ResetResult(slr);
+      const string slot = (sd > 0.0 && g_risk.CalcLot(sd, slr)) ? DoubleToString(slr.lot, 2) : "-";
+      const long secLeft = (long)g_semiUntil - (long)TimeCurrent();
+      const int left = secLeft > 0 ? (int)(secLeft / 60) : 0;
+      d.setupLive  = true;
+      d.setupTitle = "TAKE SETUP " + g_semiTag + dot + (sb ? "BUY " : "SELL ") + slot;
+      d.setupSub   = "SL " + DoubleToString(g_semi.sl, _Digits) + dot + DoubleToString(GssR(g_semi), 1) + "R" + dot +
+                     IntegerToString(left) + " min";
+     }
+
    string manage = "";
    if(InpUseBE)
       manage += "BE " + DoubleToString(InpBE_AtR, 1) + "R";
@@ -1111,6 +1381,13 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
             return;
            }
          ManualTrade(a == GS_PA_BUY);
+         RefreshAll(true);
+         break;
+      case GS_PA_SETUP:
+         if(g_gate.IsLocked() || !g_semiLive || InpMode != GS_MODE_SEMI)
+            return;
+         g_semiLive = false;   // one click = one attempt
+         SetupTrade(g_semi, g_semiTag, false);
          RefreshAll(true);
          break;
       case GS_PA_TOGGLE:

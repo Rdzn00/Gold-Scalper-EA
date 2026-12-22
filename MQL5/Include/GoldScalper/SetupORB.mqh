@@ -1,10 +1,11 @@
 //+------------------------------------------------------------------+
-//| SetupORB.mqh — Setup B: New York Opening Range Breakout          |
+//| SetupORB.mqh — Setup B: Opening Range Breakout (NY / London)     |
 //| Gold Scalper Toolkit (SPEC §5B, comparison setup, default OFF)   |
 //|                                                                  |
 //| Processes one CLOSED M5 bar at a time (no look-ahead).           |
-//|  1. Range = high / low of the M5 bars from ORB_Start (GMT) for   |
-//|     ORB_Minutes.                                                 |
+//|  1. Range = high / low of the M5 bars from ORB_Start for         |
+//|     ORB_Minutes. ORB_Start is local time of the chosen clock     |
+//|     (New York or London, DST handled) or fixed GMT.              |
 //|  2. Entry: the first bar that CLOSES outside the range within    |
 //|     ORB_WindowMin after it -> market at that close.              |
 //|  3. SL: the other side of the range, or ORB_SL_ATR x ATR if that |
@@ -18,9 +19,17 @@
 
 #include <GoldScalper/SetupSweep.mqh>
 
+enum ENUM_GS_ORB_CLOCK
+  {
+   GS_ORB_NEWYORK = 0,   // New York local time (EST/EDT)
+   GS_ORB_LONDON  = 1,   // London local time (GMT/BST)
+   GS_ORB_GMT     = 2    // Fixed GMT all year
+  };
+
 struct GsOrbParams
   {
-   int               startMin;      // minutes of the GMT day (13:30 -> 810)
+   ENUM_GS_ORB_CLOCK clock;
+   int               startMin;      // minutes of the day in `clock` time (09:30 -> 570)
    int               minutes;       // range length
    int               windowMin;     // breakout window after the range
    double            slATR;
@@ -65,7 +74,22 @@ public:
    bool              TakeNewOutcome(GsSweepSignal &s);
    string            Funnel(void) const;
    string            Diagnostics(void) const { return m_score.Report(); }
+   static int        StartGmtMinute(const ENUM_GS_ORB_CLOCK clock, const int localMin, const datetime gmtDate);
   };
+
+//+------------------------------------------------------------------+
+//| Range start in minutes of the GMT day for that GMT date. Local   |
+//| DST is judged at 12:00 GMT, far from any switch hour.            |
+//+------------------------------------------------------------------+
+int CSetupORB::StartGmtMinute(const ENUM_GS_ORB_CLOCK clock, const int localMin, const datetime gmtDate)
+  {
+   const datetime noon = gmtDate + 12 * 3600;
+   if(clock == GS_ORB_NEWYORK)
+      return localMin + (CSessions::IsUsDst(noon) ? 240 : 300);   // EDT = GMT-4, EST = GMT-5
+   if(clock == GS_ORB_LONDON)
+      return localMin - (CSessions::IsUkDst(noon) ? 60 : 0);      // BST = GMT+1
+   return localMin;
+  }
 
 //+------------------------------------------------------------------+
 CSetupORB::CSetupORB(void) : m_symbol(""), m_sessions(NULL), m_atr(INVALID_HANDLE), m_day(0), m_rangeReady(false),
@@ -137,7 +161,8 @@ void CSetupORB::OnBar(const datetime barTime)
       m_day = day;
       m_rangeReady = false;
       m_traded = false;
-      m_rangeStart = m_sessions.ServerAt(day, m_p.startMin);
+      const datetime gmtDate = m_sessions.GmtDate(day);
+      m_rangeStart = m_sessions.FromGMT(gmtDate + (datetime)(StartGmtMinute(m_p.clock, m_p.startMin, gmtDate) * 60));
       m_rangeEnd = m_rangeStart + (datetime)(m_p.minutes * 60);
      }
 
@@ -236,9 +261,10 @@ bool CSetupORB::TakeNewOutcome(GsSweepSignal &s)
 //+------------------------------------------------------------------+
 string CSetupORB::Funnel(void) const
   {
-   return StringFormat("[start %02d:%02d GMT, %d min, window %d min, SL %.1fATR, RR %.1f] days %d -> signals %d, "
+   const string clk = m_p.clock == GS_ORB_NEWYORK ? "New York" : (m_p.clock == GS_ORB_LONDON ? "London" : "GMT");
+   return StringFormat("[start %02d:%02d %s, %d min, window %d min, SL %.1fATR, RR %.1f] days %d -> signals %d, "
                        "no breakout %d (bar data: win %d, loss %d)",
-                       m_p.startMin / 60, m_p.startMin % 60, m_p.minutes, m_p.windowMin, m_p.slATR, m_p.rr,
+                       m_p.startMin / 60, m_p.startMin % 60, clk, m_p.minutes, m_p.windowMin, m_p.slATR, m_p.rr,
                        m_cDays, m_cSignal, m_cNoBreak, m_cWin, m_cLoss);
   }
 

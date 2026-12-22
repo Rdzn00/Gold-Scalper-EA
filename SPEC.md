@@ -18,7 +18,9 @@ Sasaran pemilik: $25–50 sehari bila modal sepadan. EA tak menjanjikan ini — 
 | `Include/GoldScalper/Sessions.mqh` | Modul | Masa sesi & kill zone |
 | `Include/GoldScalper/Levels.mqh` | Modul | PDH/PDL, Asia H/L, swing H/L, ATR |
 | `Include/GoldScalper/SetupSweep.mqh` | Modul | Setup A: Sweep + Reclaim + Konfirmasi |
-| `Include/GoldScalper/SetupORB.mqh` | Modul | Setup B: NY Opening Range Breakout |
+| `Include/GoldScalper/SetupORB.mqh` | Modul | Setup B: Opening Range Breakout (NY / London) |
+| `Include/GoldScalper/SetupPullback.mqh` | Modul | Setup C: trend pullback H1 [baru] |
+| `Include/GoldScalper/SetupOB.mqh` | Modul | Setup D: SMC order block retest H1 [baru] |
 | `Include/GoldScalper/Risk.mqh` | Modul | Kalkulator lot |
 | `Include/GoldScalper/TradeManager.mqh` | Modul | BE, partial, trailing |
 | `Include/GoldScalper/Gatekeeper.mqh` | Modul | Semua penapis & kunci harian |
@@ -29,8 +31,9 @@ Sasaran pemilik: $25–50 sehari bila modal sepadan. EA tak menjanjikan ini — 
 
 ## 3. Mod operasi (input `Mode`)
 - `ALERT_ONLY` (default): setup dikesan → lukis atas chart + `SendNotification` ke phone + `Alert`. Tiada order.
-- `SEMI`: macam ALERT_ONLY, tapi panel tunjuk butang "AMBIL TRADE" dengan entry/SL/TP/lot siap. Pemilik klik → EA letak **limit order** di paras entry setup (sama macam AUTO).
-- `AUTO`: EA buka order sendiri. Hanya untuk Strategy Tester dan demo sehingga pemilik putuskan lain.
+- `SEMI`: macam ALERT_ONLY, tapi laci order buka sendiri dan tunjuk butang **TAKE SETUP** (lot, SL, R, minit berbaki). Pemilik klik → EA hantar **market order** dengan SL setup. **[baru]** Butang sah `SetupValidMin` (10) minit; satu klik = satu cubaan.
+- `AUTO`: EA buka order sendiri. **[baru]** Hanya dalam Strategy Tester atau akaun **DEMO** (EA enggan mula di akaun lain).
+- **[baru]** Peraturan order setup (SEMI & AUTO): Gatekeeper mesti OK (lebih ketat dari butang manual); SL = SL setup (wajib); TP = R setup dikira dari harga semasa; tolak jika harga dah bergerak > `SetupMaxSlipR` (0.3) × jarak SL dari harga signal, jika SL bawah had minimum, atau jika EA dah ada posisi terbuka (`SetupOnePosition`); had keras 2% dan MaxLot disemak semula semasa hantar. Signal LIMIT_FVG kekal alert sahaja.
 
 Butang manual BUY/SELL di panel sentiasa ada: SL auto = swing terdekat (atau ATR × `ManualSL_ATR`), lot auto, TP = RR.
 Butang manual **tidak disekat** oleh Gatekeeper, termasuk semasa kunci harian: jika ada penapis gagal, EA tunjuk **amaran** (senarai penapis yang gagal) sebelum order dihantar, dan pemilik boleh teruskan. Peraturan keras tetap terpakai: SL wajib, risiko ≤ 2%, `MaxLot`. Jurnal rekod setiap trade yang diambil walaupun ada amaran.
@@ -64,11 +67,28 @@ Untuk sisi **BUY** (cermin untuk SELL):
 **Pengurusan trade** (BE/partial/trail) diuji ON vs OFF untuk setup **[baru]**.
 **Alert:** dalam `ALERT_ONLY`, setup sentiasa dilukis; Alert + notifikasi phone **hanya bila Gatekeeper OK** **[baru]**. Setup A tak hantar order sehingga lulus §8.
 
-### 5B. NY Opening Range Breakout (setup perbandingan)
-1. Range = high/low dari `ORB_Start` (13:30 GMT) selama `ORB_Minutes` (15).
+### 5B. Opening Range Breakout (setup perbandingan)
+1. Range = high/low dari `ORB_Start` selama `ORB_Minutes` (15). **[baru]** `ORB_Start` ikut **waktu tempatan** pasaran dengan DST: New York 09:30 (= 13:30 GMT musim panas, 14:30 GMT musim sejuk) atau London 08:00 (= 07:00 / 08:00 GMT). Dulu 13:30 GMT tetap — salah separuh tahun.
 2. Entry bila candle M5 **tutup** di luar range dalam `ORB_WindowMin` (90 minit).
 3. SL: sisi bertentangan range, atau `ATR × ORB_SL_ATR` jika lebih kecil. TP: `RR`.
 4. Maksimum 1 trade ORB sehari. Default **OFF** sehingga lulus §8.
+
+### 5C. Trend pullback, intraday H1 [baru] (setup penyelidikan, default OFF)
+Dipersetujui pemilik 2026-12-19 selepas scalping M5 (5A, 5B) gagal atas data 2015–2022: spread memakan ±0.25R setiap trade bila SL ±1×ATR M5. Tujuan: SL lebih besar ($5–15), trade lebih jarang, kurang masa depan skrin.
+1. **Trend** (bar terakhir yang dah tutup pada H4 atau D1): close di atas EMA50 dan EMA50 lebih tinggi dari 3 bar lepas → naik (cermin untuk turun).
+2. **Pullback:** salah satu dari 5 bar H1 terakhir menyentuh EMA H1 (20 atau 50): low ≤ EMA (trend naik).
+3. **Pencetus:** bar H1 tutup melepasi high bar sebelumnya, di atas EMA, dan candle naik (close > open).
+4. **Entry:** market pada close itu. **SL:** low terendah 5 bar H1 − 0.2×ATR(H1). Jarak SL mesti 0.5–3.0×ATR(H1), jika tidak, tiada trade. **TP:** RR.
+5. Satu signal pada satu masa.
+
+### 5D. SMC order block retest, intraday H1 [baru] (setup penyelidikan, default OFF)
+Dipilih pemilik 2026-12-22 (pilihan A2) selepas membaca indikator *Smart Money Concepts*. Kod sendiri (bukan salinan; indikator asal berlesen CC BY-NC-SA). Bar H1 yang dah tutup sahaja.
+1. **Swing:** bar `PivotLen` bar lepas ialah swing high jika high-nya melebihi semua high selepasnya; direkod bila leg bertukar turun (cermin untuk low).
+2. **Pecah struktur:** close melintas atas swing high yang belum dipecah → naik; **CHoCH** jika trend struktur sebelum ini turun, jika tidak **BOS**.
+3. **Order block:** antara bar swing dan bar pecah, bar dengan low terendah (naik); bar ≥ 2×ATR(200) diabaikan. Zon = high/low bar itu.
+4. **Retest** (bar M5, sehingga 48 bar H1): buy limit di atas OB; SL = bawah OB − 0.2×ATR(H1). Batal bila tamat masa, pecah arah bertentangan, atau OB baru menggantikannya. Isi + kena SL dalam bar M5 yang sama = rugi.
+5. Jarak SL 0.5–3.0×ATR(H1), jika tidak, tiada trade. Satu trade pada satu masa. TP: RR.
+Nota: dalam SEMI/AUTO, signal dihantar selepas bar M5 yang menyentuh OB (market + semakan slip), bukan limit order sebenar.
 
 ## 6. Risiko & pengurusan trade
 - Lot = (Baki × `RiskPercent`/100) ÷ (jarak SL dalam tick × nilai tick), bundar **ke bawah** ikut volume step. Jika < lot minimum → skip & log "risiko terlalu kecil".
@@ -106,6 +126,9 @@ Panel tunjuk checklist ✓/✕ dan status "BOLEH MASUK / JANGAN MASUK".
 - **[baru]** Selepas lulus: **forward test 1 bulan di demo** (mod AUTO) sebelum sebarang perbincangan akaun sebenar.
 - Setup gagal kekal OFF. Keputusan dalam BM: `docs/backtest-results.md` (dikira oleh `scripts/bt_report.py`).
 - Bandingkan: Sweep TrendFilter OFF vs ON · LIMIT_FVG vs MARKET_BOS · pengurusan trade ON vs OFF · Sweep vs ORB · kill zone vs semua sesi.
+
+### Data penyelidikan [baru]
+Sejarah broker bermula 2025-01-02 sahaja. Untuk menguji idea baru secara jujur, data M1 Dukascopy **2015–2024** diimport sebagai custom symbol `XAUUSD.duk` (`scripts/duka_fetch.py` + skrip `GS_ImportDuka`), dalam masa server broker, dengan spread Dukascopy setiap minit. Spesifikasi kontrak disalin dari `XAUUSD.m`. Panduan: `docs/data-dukascopy.md`. Data ini untuk penyelidikan; keputusan akhir tetap disahkan pada `XAUUSD.m` (IS → OOS sekali).
 
 ## 9. Fasa binaan
 1. **Fasa 1 — Asas:** scripts compile/deploy, Risk, Gatekeeper (tanpa berita), TradeManager, Panel dengan butang BUY/SELL manual, Journal. Uji di demo.
